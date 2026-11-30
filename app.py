@@ -1426,23 +1426,22 @@ def clear_db():
     if os.path.exists(DB_FILE):
         try:
             os.remove(DB_FILE)
-        except Exception:
-            pass
+        except Exception as e:
+            st.error(f"DB_FILE削除エラー: {e}")
     if os.path.exists(DATA_DIR):
         try:
             shutil.rmtree(DATA_DIR)
-        except Exception:
-            pass
-    # Googleスプレッドシート（「重賞レース分析」シート）の2行目以降もクリアして自動復活を防止
+        except Exception as e:
+            st.error(f"DATA_DIR削除エラー: {e}")
+    # Googleスプレッドシート（「重賞レース分析」シート）の2行目以降を確実にクリア
     try:
         gc = get_gspread_client()
         if gc:
             sh = gc.open_by_key(SPREADSHEET_ID)
             worksheet = sh.worksheet("重賞レース分析")
-            if worksheet.row_count > 1:
-                worksheet.resize(rows=1)
-    except Exception:
-        pass
+            worksheet.batch_clear(["A2:AZ20000"])
+    except Exception as e:
+        st.error(f"スプレッドシートのクリアに失敗しました: {e}")
     return True
 
 
