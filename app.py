@@ -1234,8 +1234,40 @@ def save_to_db(new_df):
     else:
         root_df = pd.DataFrame()
 
+    # 【既存値保護＆レース内自動補完】再評価やCSV取込時に空欄で既存の共通項目を消さない
+    _race_common_cols_save = [
+        "信頼度", "波乱度", "レース質展開予想", "波乱要素", "評価ルール", "推奨買い目"
+    ]
+    for _c in _race_common_cols_save:
+        if _c not in clean_save_df.columns:
+            clean_save_df[_c] = ""
+
     if not root_df.empty and "レース名" in root_df.columns:
+        _existing_target = root_df[root_df["レース名"].astype(str).str.strip().isin(save_races)]
+        if not _existing_target.empty:
+            for _c in _race_common_cols_save:
+                if _c in _existing_target.columns:
+                    _old_map = (
+                        _existing_target[_existing_target[_c].astype(str).str.strip() != ""]
+                        .groupby(_existing_target["レース名"].astype(str).str.strip())[_c]
+                        .first()
+                    )
+                    _mapped_old = clean_save_df["レース名"].astype(str).str.strip().map(_old_map).fillna("")
+                    _blank_mask = clean_save_df[_c].astype(str).str.strip() == ""
+                    clean_save_df.loc[_blank_mask, _c] = _mapped_old[_blank_mask]
+
         root_df = root_df[~root_df["レース名"].astype(str).str.strip().isin(save_races)]
+
+    # 保存データ内でも同じレースの全頭に共通項目をブロードキャスト
+    for _c in _race_common_cols_save:
+        _new_map = (
+            clean_save_df[clean_save_df[_c].astype(str).str.strip() != ""]
+            .groupby(clean_save_df["レース名"].astype(str).str.strip())[_c]
+            .first()
+        )
+        _mapped_new = clean_save_df["レース名"].astype(str).str.strip().map(_new_map).fillna("")
+        _blank_mask2 = clean_save_df[_c].astype(str).str.strip() == ""
+        clean_save_df.loc[_blank_mask2, _c] = _mapped_new[_blank_mask2]
     
     combined_root = pd.concat([root_df, clean_save_df], ignore_index=True, sort=False)
     combined_root = sanitize_dataframe_columns(combined_root)
@@ -4598,6 +4630,25 @@ elif selected_menu == "🗄 過去馬データベース（プール）":
     selected_year = st.selectbox("📅 閲覧する年度を選択してください：", available_years + ["全期間"], index=0, key="db_year_select")
 
     db_df = load_db(selected_year=selected_year)
+
+    # 【レース単位の共通項目・歯抜け自動補完】同じレース名の中で1頭でも入っていれば全頭へ自動コピー
+    if not db_df.empty and "レース名" in db_df.columns:
+        _race_common_cols = [
+            c for c in [
+                "信頼度", "波乱度", "レース質展開予想", "波乱要素", "評価ルール", "推奨買い目", "年"
+            ] if c in db_df.columns
+        ]
+        if _race_common_cols:
+            db_df = db_df.fillna("").replace({"None": "", "none": "", "nan": "", "NaN": ""})
+            for _col in _race_common_cols:
+                _valid_map = (
+                    db_df[db_df[_col].astype(str).str.strip() != ""]
+                    .groupby(db_df["レース名"].astype(str).str.strip())[_col]
+                    .first()
+                )
+                _mapped = db_df["レース名"].astype(str).str.strip().map(_valid_map).fillna("")
+                _is_blank = db_df[_col].astype(str).str.strip() == ""
+                db_df.loc[_is_blank, _col] = _mapped[_is_blank]
 
     if not db_df.empty:
         st.success(f"📦 現在 {len(db_df)} 件の解析馬データがプールされています")
