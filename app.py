@@ -1433,6 +1433,16 @@ def clear_db():
             shutil.rmtree(DATA_DIR)
         except Exception:
             pass
+    # Googleスプレッドシート（「重賞レース分析」シート）の2行目以降もクリアして自動復活を防止
+    try:
+        gc = get_gspread_client()
+        if gc:
+            sh = gc.open_by_key(SPREADSHEET_ID)
+            worksheet = sh.worksheet("重賞レース分析")
+            if worksheet.row_count > 1:
+                worksheet.resize(rows=1)
+    except Exception:
+        pass
     return True
 
 
