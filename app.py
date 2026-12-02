@@ -2407,51 +2407,58 @@ def render_field_mode_ui(api_key, active_selected_rule, selected_model):
 
 
 # --------------------------------------------------
-# 💬 Gemini API 連携 ウマエルAIチャットUI
+# 💬 Gemini API 連携 ウマエルAIチャットUI（スマホ広々・開閉式）
 # --------------------------------------------------
 
 def render_umael_chat_ui(df, race_title):
     st.divider()
-    st.subheader(f"💬 ウマエルAIチャット（【{race_title}】マルチ分析・質問）")
-    st.caption("パドック写真・馬体重スクショ・直前メモなどを添付して、ウマエルAIに多角的な質問が可能です！")
-
     sanitized_title = re.sub(r'\W+', '_', race_title)
     chat_key = f"chat_history_{sanitized_title}"
     if chat_key not in st.session_state:
         st.session_state[chat_key] = []
 
-    gemini_key = load_api_key()
+    has_history = len(st.session_state[chat_key]) > 0
+    with st.expander(f"💬 ウマエルAIチャット（【{race_title}】に質問・画像添付する）", expanded=has_history):
+        st.caption("パドック写真・馬体重スクショ・直前メモなどを添付して、ウマエルAIに多角的な質問が可能です！")
 
-    chat_uploaded_files = st.file_uploader(
-        "📎 チャット用画像・パドック写真・追加資料（任意添付：.txt / .csv / .pdf / .png / .jpg / .jpeg）",
-        type=["txt", "csv", "pdf", "png", "jpg", "jpeg"],
-        accept_multiple_files=True,
-        key=f"chat_files_{sanitized_title}",
-    )
+        gemini_key = load_api_key()
 
-    for msg in st.session_state[chat_key]:
-        with st.chat_message(msg["role"]):
-            st.write(msg["content"])
+        for msg in st.session_state[chat_key]:
+            with st.chat_message(msg["role"]):
+                st.write(msg["content"])
 
-    user_input = st.chat_input(f"「{race_title}」について画像添付や質問をする...")
+        with st.form(key=f"chat_form_{sanitized_title}", clear_on_submit=True):
+            chat_uploaded_files = st.file_uploader(
+                "📎 チャット用画像・パドック写真・追加資料（任意添付：.txt / .csv / .pdf / .png / .jpg / .jpeg）",
+                type=["txt", "csv", "pdf", "png", "jpg", "jpeg"],
+                accept_multiple_files=True,
+                key=f"chat_files_{sanitized_title}",
+            )
+            user_input = st.text_area(
+                "質問内容",
+                placeholder=f"「{race_title}」について質問を入力...",
+                height=72,
+                label_visibility="collapsed",
+            )
+            submitted = st.form_submit_button("🚀 ウマエルAIに送信する", use_container_width=True)
 
-    if user_input:
-        st.session_state[chat_key].append({"role": "user", "content": user_input})
-        with st.chat_message("user"):
-            st.write(user_input)
+        if submitted and user_input.strip():
+            st.session_state[chat_key].append({"role": "user", "content": user_input})
+            with st.chat_message("user"):
+                st.write(user_input)
 
-        if not gemini_key:
+            if not gemini_key:
+                with st.chat_message("assistant"):
+                    st.error("⚠️ Gemini API Key が読み込めません。左上「☰」メニューまたは設定で API Key を設定してください！")
+                return
+
             with st.chat_message("assistant"):
-                st.error("⚠️ Gemini API Key が読み込めません。右上「⚙️ 設定 (☰)」で API Key を設定してください！")
-            return
+                with st.spinner("🏇 ウマエルAIが添付データとレース評価を全頭チェックして回答中..."):
+                    try:
+                        cols_to_include = [c for c in ["馬番", "馬名", "総合スコア", "評価", "予想人気", "出馬表点", "血統点", "調教点", "近5走点", "展開点", "馬場点", "軸", "ヒモ", "注", "切り", "メモ"] if c in df.columns]
+                        race_context_str = df[cols_to_include].to_string(index=False)
 
-        with st.chat_message("assistant"):
-            with st.spinner("🏇 ウマエルAIが添付データとレース評価を全頭チェックして回答中..."):
-                try:
-                    cols_to_include = [c for c in ["馬番", "馬名", "総合スコア", "評価", "予想人気", "出馬表点", "血統点", "調教点", "近5走点", "展開点", "馬場点", "軸", "ヒモ", "注", "切り", "メモ"] if c in df.columns]
-                    race_context_str = df[cols_to_include].to_string(index=False)
-
-                    system_instruction = f"""あなたは頼れる競馬AIプロフェッショナル「ウマエル」です。
+                        system_instruction = f"""あなたは頼れる競馬AIプロフェッショナル「ウマエル」です。
 ユーザー（アニキ）からの質問・添付資料に対し、以下の対象レースの全頭評価データを客観的・多角的な根拠として分析し、親しみやすく頼もしい口調で的確に回答してください。
 
 【対象レース名】: {race_title}
@@ -2463,47 +2470,47 @@ def render_umael_chat_ui(df, race_title):
 - 総合スコア、各種評価点、パドック写真・添付資料の気配などの具体的要素を根拠として挙げてください。
 """
 
-                    history_text = ""
-                    for m in st.session_state[chat_key][:-1]:
-                        role_name = "アニキ (ユーザー)" if m["role"] == "user" else "ウマエル (AI)"
-                        history_text += f"{role_name}: {m['content']}\n"
+                        history_text = ""
+                        for m in st.session_state[chat_key][:-1]:
+                            role_name = "アニキ (ユーザー)" if m["role"] == "user" else "ウマエル (AI)"
+                            history_text += f"{role_name}: {m['content']}\n"
 
-                    full_prompt_text = f"{system_instruction}\n\n【これまでの会話履歴】:\n{history_text}\n\nアニキの最新の質問: {user_input}"
+                        full_prompt_text = f"{system_instruction}\n\n【これまでの会話履歴】:\n{history_text}\n\nアニキの最新の質問: {user_input}"
 
-                    contents_payload = [full_prompt_text]
+                        contents_payload = [full_prompt_text]
 
-                    if chat_uploaded_files:
-                        for cfile in chat_uploaded_files:
-                            cfile.seek(0)
-                            cbytes = cfile.read()
-                            fname_l = cfile.name.lower()
-                            if fname_l.endswith((".txt", ".csv")):
-                                contents_payload.append(f"\n【添付テキスト ({cfile.name})】:\n" + cbytes.decode("utf-8", errors="ignore"))
-                            elif fname_l.endswith(".pdf"):
-                                bio = io.BytesIO(cbytes)
-                                pdf_txt = extract_text_from_pdf(bio, page_option="全ページ")
-                                contents_payload.append(f"\n【添付PDF ({cfile.name})】:\n" + pdf_txt)
-                                contents_payload.append(types.Part.from_bytes(data=cbytes, mime_type="application/pdf"))
-                            elif fname_l.endswith((".png", ".jpg", ".jpeg")):
-                                m_type = "image/png" if fname_l.endswith(".png") else "image/jpeg"
-                                contents_payload.append(types.Part.from_bytes(data=cbytes, mime_type=m_type))
+                        if chat_uploaded_files:
+                            for cfile in chat_uploaded_files:
+                                cfile.seek(0)
+                                cbytes = cfile.read()
+                                fname_l = cfile.name.lower()
+                                if fname_l.endswith((".txt", ".csv")):
+                                    contents_payload.append(f"\n【添付テキスト ({cfile.name})】:\n" + cbytes.decode("utf-8", errors="ignore"))
+                                elif fname_l.endswith(".pdf"):
+                                    bio = io.BytesIO(cbytes)
+                                    pdf_txt = extract_text_from_pdf(bio, page_option="全ページ")
+                                    contents_payload.append(f"\n【添付PDF ({cfile.name})】:\n" + pdf_txt)
+                                    contents_payload.append(types.Part.from_bytes(data=cbytes, mime_type="application/pdf"))
+                                elif fname_l.endswith((".png", ".jpg", ".jpeg")):
+                                    m_type = "image/png" if fname_l.endswith(".png") else "image/jpeg"
+                                    contents_payload.append(types.Part.from_bytes(data=cbytes, mime_type=m_type))
 
-                    client = genai.Client(api_key=gemini_key)
-                    response = client.models.generate_content(
-                        model="gemini-3.8-flash",
-                        contents=contents_payload,
-                        config=types.GenerateContentConfig(
-                            temperature=0.3,
-                            seed=42,
-                        ),
-                    )
+                        client = genai.Client(api_key=gemini_key)
+                        response = client.models.generate_content(
+                            model="gemini-3.8-flash",
+                            contents=contents_payload,
+                            config=types.GenerateContentConfig(
+                                temperature=0.3,
+                                seed=42,
+                            ),
+                        )
 
-                    ai_reply = response.text
-                    st.write(ai_reply)
-                    st.session_state[chat_key].append({"role": "assistant", "content": ai_reply})
+                        ai_reply = response.text
+                        st.write(ai_reply)
+                        st.session_state[chat_key].append({"role": "assistant", "content": ai_reply})
 
-                except Exception as e:
-                    st.error(f"❌ チャット処理中にエラーが発生しました: {e}")
+                    except Exception as e:
+                        st.error(f"❌ チャット処理中にエラーが発生しました: {e}")
 
 
 # --------------------------------------------------
