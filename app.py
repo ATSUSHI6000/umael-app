@@ -24,6 +24,54 @@ SPREADSHEET_ID = "1-WuffPHvbPHcdgb20pV4k9VZG7jeE8RAEhI83a2ScNo"
 st.set_page_config(
     page_title="Umael-Pro", page_icon="🏆", layout="wide"
 )
+# ページ基本設定 (Umael-Pro表記)
+st.set_page_config(
+    page_title="Umael-Pro", page_icon="🏆", layout="wide"
+)
+
+# 【全ページ共通】スマホ縦・横画面の広々表示レイアウト最適化CSS
+st.markdown("""
+<style>
+/* スマホ縦持ち・横持ち（幅950px以下）で左右・上下の余白を極限まで削り全幅表示 */
+@media (max-width: 950px) {
+    .block-container {
+        padding-top: 2.2rem !important;
+        padding-bottom: 1.5rem !important;
+        padding-left: 0.45rem !important;
+        padding-right: 0.45rem !important;
+        max-width: 100% !important;
+    }
+    /* 上部の白いヘッダー帯を透明・スリム化（左上の☰メニューボタンだけ残す） */
+    header[data-testid="stHeader"] {
+        background: transparent !important;
+        height: 2.2rem !important;
+    }
+    /* 右上のGitHubアイコン等のツールバーをスマホでは非表示にして空間確保 */
+    div[data-testid="stToolbar"] {
+        display: none !important;
+    }
+    /* 見出しサイズをスマホ向けに少し締めて情報量を増やす */
+    h1 { font-size: 1.35rem !important; margin-bottom: 0.3rem !important; }
+    h2 { font-size: 1.15rem !important; margin-bottom: 0.25rem !important; }
+    h3 { font-size: 1.02rem !important; margin-bottom: 0.2rem !important; }
+}
+
+/* スマホ横向き（landscape）時はさらに上の余白を詰めて表の縦幅を最大化 */
+@media (orientation: landscape) and (max-height: 520px) {
+    .block-container {
+        padding-top: 1.6rem !important;
+        padding-left: 0.4rem !important;
+        padding-right: 0.4rem !important;
+    }
+    header[data-testid="stHeader"] {
+        height: 1.6rem !important;
+    }
+}
+</style>
+""", unsafe_allow_html=True)
+
+# ファイルパス・ディレクトリ設定
+
 
 # ファイルパス・ディレクトリ設定
 DB_FILE = "umael_database.csv"
