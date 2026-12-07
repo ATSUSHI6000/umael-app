@@ -172,11 +172,8 @@ def load_saved_rules(file_path, default_text):
     return default_text
 
 
-def save_rules_to_file(file_path, rule_text):
-    with open(file_path, "w", encoding="utf-8") as f:
-        f.write(rule_text)
-
-    # GitHubリポジトリ上のルールファイルも自動上書き（再起動・不具合時の巻き戻り防止）
+def sync_text_to_github(file_path, text_content, commit_message):
+    """指定ファイルをGitHubリポジトリへ自動上書き保存（再起動・不具合時の消失防止）"""
     gh_token = ""
     try:
         if "GITHUB_TOKEN" in st.secrets:
@@ -207,8 +204,8 @@ def save_rules_to_file(file_path, rule_text):
             sha = None
 
         payload = {
-            "message": f"Update {file_path} via Umael-Pro",
-            "content": base64.b64encode(rule_text.encode("utf-8")).decode("utf-8"),
+            "message": commit_message,
+            "content": base64.b64encode(text_content.encode("utf-8")).decode("utf-8"),
         }
         if sha:
             payload["sha"] = sha
@@ -224,6 +221,12 @@ def save_rules_to_file(file_path, rule_text):
                 st.toast(f"☁️ GitHubにも永久保存しました（{file_path}）")
     except Exception as e:
         st.warning(f"⚠️ GitHubへの自動バックアップ中にエラーが発生しました: {e}")
+
+
+def save_rules_to_file(file_path, rule_text):
+    with open(file_path, "w", encoding="utf-8") as f:
+        f.write(rule_text)
+    sync_text_to_github(file_path, rule_text, f"Update {file_path} via Umael-Pro")
 
 
 def clean_pop_number(val):
@@ -1460,12 +1463,7 @@ def save_to_db(new_df):
         combined_root = combined_root.drop_duplicates(subset=["レース名", "馬番"], keep="last").reset_index(drop=True)
     
     combined_root.to_csv(DB_FILE, index=False, encoding="utf-8-sig")
-
-    # 💡 予想評価時はスプシへ自動更新しないよう無効化（結果取り込み時のみ同期）
-    # try:
-    #     save_db_to_sheet(combined_root)
-    # except Exception:
-    #     pass
+    sync_text_to_github(DB_FILE, combined_root.to_csv(index=False), "Update umael_database.csv via Umael-Pro")
 
     return load_db(selected_year="全期間")
 
@@ -1562,6 +1560,7 @@ def update_db_with_recap(race_name, result_df, memo_text=""):
         # 💾 メインCSVの保存
         df = sanitize_dataframe_columns(df)
         df.to_csv(DB_FILE, index=False, encoding="utf-8-sig")
+        sync_text_to_github(DB_FILE, df.to_csv(index=False), f"Update recap {race_name} in umael_database.csv")
 
         # 📁 年度別ファイルも同期保存
         year_val = extract_year_from_race_name(race_name)
@@ -1593,6 +1592,7 @@ def delete_race_from_db(race_name):
             if "レース名" in df.columns:
                 new_df = df[df["レース名"].astype(str) != str(race_name)]
                 new_df.to_csv(DB_FILE, index=False, encoding="utf-8-sig")
+                sync_text_to_github(DB_FILE, new_df.to_csv(index=False), f"Delete {race_name} from umael_database.csv")
                 
                 year_val = extract_year_from_race_name(race_name)
                 year_db_path = os.path.join(DATA_DIR, year_val, DB_FILE)
@@ -1618,15 +1618,7 @@ def clear_db():
             shutil.rmtree(DATA_DIR)
         except Exception as e:
             st.error(f"DATA_DIR削除エラー: {e}")
-    # Googleスプレッドシート（「重賞レース分析」シート）の2行目以降を確実にクリア
-    try:
-        gc = get_gspread_client()
-        if gc:
-            sh = gc.open_by_key(SPREADSHEET_ID)
-            worksheet = sh.worksheet("重賞レース分析")
-            worksheet.batch_clear(["A2:AZ20000"])
-    except Exception as e:
-        st.error(f"スプレッドシートのクリアに失敗しました: {e}")
+    sync_text_to_github(DB_FILE, "", "Clear umael_database.csv via Umael-Pro")
     return True
 
 
