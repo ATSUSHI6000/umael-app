@@ -176,6 +176,55 @@ def save_rules_to_file(file_path, rule_text):
     with open(file_path, "w", encoding="utf-8") as f:
         f.write(rule_text)
 
+    # GitHubリポジトリ上のルールファイルも自動上書き（再起動・不具合時の巻き戻り防止）
+    gh_token = ""
+    try:
+        if "GITHUB_TOKEN" in st.secrets:
+            gh_token = str(st.secrets["GITHUB_TOKEN"]).strip()
+    except Exception:
+        pass
+
+    if not gh_token:
+        return
+
+    try:
+        import base64
+        api_url = f"https://api.github.com/repos/ATSUSHI6000/umael-app/contents/{file_path}"
+        headers = {
+            "Authorization": f"token {gh_token}",
+            "Accept": "application/vnd.github.v3+json",
+            "User-Agent": "Umael-Pro-App",
+            "Content-Type": "application/json",
+        }
+
+        sha = None
+        try:
+            get_req = urllib.request.Request(api_url, headers=headers, method="GET")
+            with urllib.request.urlopen(get_req, timeout=10) as res:
+                res_data = json.loads(res.read().decode("utf-8"))
+                sha = res_data.get("sha")
+        except Exception:
+            sha = None
+
+        payload = {
+            "message": f"Update {file_path} via Umael-Pro",
+            "content": base64.b64encode(rule_text.encode("utf-8")).decode("utf-8"),
+        }
+        if sha:
+            payload["sha"] = sha
+
+        put_req = urllib.request.Request(
+            api_url,
+            data=json.dumps(payload).encode("utf-8"),
+            headers=headers,
+            method="PUT",
+        )
+        with urllib.request.urlopen(put_req, timeout=15) as put_res:
+            if put_res.status in (200, 201):
+                st.toast(f"☁️ GitHubにも永久保存しました（{file_path}）")
+    except Exception as e:
+        st.warning(f"⚠️ GitHubへの自動バックアップ中にエラーが発生しました: {e}")
+
 
 def clean_pop_number(val):
     if pd.isna(val) or val is None:
