@@ -3106,7 +3106,7 @@ st.markdown("""
     }
     h1, h2, h3 { color: #f39c12 !important; font-weight: bold; }
 
-    /* 📝 ルールテキストエリア（白背景 × 濃い黒文字 強制固定） */
+    /* 📝 テキストエリア（白背景 × 入力文字は黒、入力例プレースホルダーは薄いグレー） */
     html body .stApp textarea,
     html body div[data-testid="stTextArea"] textarea,
     html body textarea {
@@ -3116,6 +3116,15 @@ st.markdown("""
         font-weight: 600 !important;
         border: 2px solid #CBD5E0 !important;
         border-radius: 6px !important;
+    }
+    html body .stApp textarea::placeholder,
+    html body div[data-testid="stTextArea"] textarea::placeholder,
+    html body textarea::placeholder,
+    html body .stApp input::placeholder {
+        color: #94A3B8 !important;
+        -webkit-text-fill-color: #94A3B8 !important;
+        font-weight: 400 !important;
+        opacity: 1 !important;
     }
 
     /* ヘッダー文字・キャプション */
@@ -3255,14 +3264,55 @@ st.markdown("""
     .card-horse-name { font-size: 1.4rem !important; font-weight: bold; color: #ffffff; margin: 6px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .card-val-gold { font-size: 2.0rem; font-weight: bold; color: #f39c12; }
     .card-val-red { font-size: 2.0rem; font-weight: bold; color: #ff4d4d; }
-    /* 通知ボックス（st.info / st.success / st.warning / st.error）の白飛び完全防止 */
-    div[data-testid="stAlert"],
-    div[data-testid="stAlert"] > div,
-    div[role="alert"] {
-        background-color: #1e293b !important;
-        color: #f8fafc !important;
-        border-color: #475569 !important;
+    /* 📂 開閉アコーディオンメニュー（st.expander）の開閉時・ホバー時の白飛び完全防止 */
+    div[data-testid="stExpander"],
+    div[data-testid="stExpander"] details {
+        background-color: #0f1623 !important;
+        border: 1px solid #334155 !important;
         border-radius: 8px !important;
+    }
+    div[data-testid="stExpander"] summary,
+    div[data-testid="stExpander"] summary:hover,
+    div[data-testid="stExpander"] summary:focus,
+    div[data-testid="stExpander"] summary:active,
+    div[data-testid="stExpander"] details[open] > summary,
+    div[data-testid="stExpander"] details[open] > summary:hover {
+        background-color: #1e293b !important;
+        color: #ffffff !important;
+        -webkit-text-fill-color: #ffffff !important;
+    }
+    div[data-testid="stExpander"] summary p,
+    div[data-testid="stExpander"] summary span,
+    div[data-testid="stExpander"] summary * {
+        color: #ffffff !important;
+        -webkit-text-fill-color: #ffffff !important;
+    }
+    div[data-testid="stExpander"] summary svg {
+        fill: #ffffff !important;
+        color: #ffffff !important;
+    }
+    div[data-testid="stExpanderDetails"] {
+        background-color: #0b0f19 !important;
+        color: #ffffff !important;
+    }
+    /* 通知ボックス（st.info / st.success / st.warning / st.error）の白飛び完全防止 */
+    html body div[data-testid="stAlert"],
+    html body div[data-testid="stAlert"] > div,
+    html body div[data-testid="stAlert"] div[data-baseweb="notification"],
+    html body div[data-testid="stAlert"] div[data-testid="stAlertContainer"],
+    html body div[role="alert"] {
+        background-color: #152033 !important;
+        background: #152033 !important;
+        color: #f8fafc !important;
+        border: 1px solid #2b3e5c !important;
+        border-radius: 8px !important;
+    }
+    html body div[data-testid="stAlert"] div[data-testid="stAlertContentInfo"],
+    html body div[data-testid="stAlert"] div[data-testid="stAlertContentSuccess"],
+    html body div[data-testid="stAlert"] div[data-testid="stAlertContentWarning"],
+    html body div[data-testid="stAlert"] div[data-testid="stAlertContentError"] {
+        background-color: transparent !important;
+        color: #f8fafc !important;
     }
 </style>
 """, unsafe_allow_html=True)
