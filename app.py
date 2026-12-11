@@ -24,10 +24,7 @@ SPREADSHEET_ID = "1-WuffPHvbPHcdgb20pV4k9VZG7jeE8RAEhI83a2ScNo"
 st.set_page_config(
     page_title="Umael-Pro", page_icon="🏆", layout="wide"
 )
-# ページ基本設定 (Umael-Pro表記)
-st.set_page_config(
-    page_title="Umael-Pro", page_icon="🏆", layout="wide"
-)
+
 
 # 【全ページ共通】スマホ縦・横画面の広々表示レイアウト最適化CSS
 st.markdown("""
@@ -86,6 +83,144 @@ RULE_3YO_GEN_FILE = "saved_rules_3yo_gen.txt"
 RULE_JPN_FILE = "saved_rules_jpn.txt"
 
 API_KEY_FILE = "api_key.txt"
+RULE_POOL_FILE = "pending_rule_updates.json"
+
+
+def load_rule_pool():
+    if os.path.exists(RULE_POOL_FILE):
+        try:
+            with open(RULE_POOL_FILE, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                if isinstance(data, dict):
+                    return data
+        except Exception:
+            pass
+    return {}
+
+
+def save_rule_pool(pool_data):
+    try:
+        json_str = json.dumps(pool_data, ensure_ascii=False, indent=2)
+        with open(RULE_POOL_FILE, "w", encoding="utf-8") as f:
+            f.write(json_str)
+        sync_text_to_github(
+            RULE_POOL_FILE, json_str, "Update pending_rule_updates.json via Umael-Pro"
+        )
+    except Exception as e:
+        st.warning(f"⚠️ ルール改修プールの保存中にエラーが発生しました: {e}")
+
+
+def resolve_rule_info_for_race(race_name, saved_rule_name=""):
+    """レース名またはDB保存ルール名から (ルールファイルパス, デフォルトルール, 表示ラベル) を特定"""
+    s_rule = str(saved_rule_name or "").strip()
+    if "地方交流" in s_rule or "Jpn" in s_rule:
+        return RULE_JPN_FILE, DEFAULT_JPN_RULES, "🐎 地方交流重賞(Jpn)専用ルール"
+    elif "2歳G1" in s_rule:
+        return RULE_2YO_G1_FILE, DEFAULT_2YO_G1_RULES, "👶 2歳G1専用ルール"
+    elif "2歳G2" in s_rule or "2歳G3" in s_rule:
+        return RULE_2YO_GEN_FILE, DEFAULT_2YO_GEN_RULES, "👶 2歳G2・G3専用ルール"
+    elif "3歳G1" in s_rule:
+        return RULE_3YO_G1_FILE, DEFAULT_3YO_G1_RULES, "🐴 3歳G1専用ルール"
+    elif "3歳G2" in s_rule or "3歳G3" in s_rule:
+        return RULE_3YO_GEN_FILE, DEFAULT_3YO_GEN_RULES, "🐴 3歳G2・G3専用ルール"
+    elif "G1専用" in s_rule:
+        return RULE_G1_FILE, DEFAULT_G1_RULES, "🏆 G1専用ルール（古馬・混合）"
+    elif "北海道" in s_rule or "洋芝" in s_rule:
+        return RULE_HOKKAIDO_FILE, DEFAULT_HOKKAIDO_RULES, "🌾 北海道・洋芝専用ルール"
+    elif "平場" in s_rule or "G2・G3" in s_rule or "G2/G3" in s_rule:
+        return RULE_GENERAL_FILE, DEFAULT_GENERAL_RULES, "🏇 平場・G2・G3専用ルール（古馬・混合）"
+
+    r_name_clean = str(race_name).lower()
+    if "2歳" in r_name_clean or any(k in r_name_clean for k in ["阪神jf", "朝日杯", "ホープフル"]):
+        if "g1" in r_name_clean or any(k in r_name_clean for k in ["阪神jf", "朝日杯", "ホープフル"]):
+            return RULE_2YO_G1_FILE, DEFAULT_2YO_G1_RULES, "👶 2歳G1専用ルール"
+        return RULE_2YO_GEN_FILE, DEFAULT_2YO_GEN_RULES, "👶 2歳G2・G3専用ルール"
+    elif "3歳" in r_name_clean or any(k in r_name_clean for k in ["皐月賞", "ダービー", "オークス", "菊花賞", "桜花賞", "nhkマイル", "秋華賞"]):
+        is_3g1 = "g1" in r_name_clean or any(k in r_name_clean for k in ["皐月賞", "ダービー", "オークス", "菊花賞", "桜花賞", "nhkマイル", "秋華賞"])
+        if is_3g1:
+            return RULE_3YO_G1_FILE, DEFAULT_3YO_G1_RULES, "🐴 3歳G1専用ルール"
+        return RULE_3YO_GEN_FILE, DEFAULT_3YO_GEN_RULES, "🐴 3歳G2・G3専用ルール"
+    elif "jpn" in r_name_clean or "地方" in r_name_clean:
+        return RULE_JPN_FILE, DEFAULT_JPN_RULES, "🐎 地方交流重賞(Jpn)専用ルール"
+    elif "g1" in r_name_clean:
+        return RULE_G1_FILE, DEFAULT_G1_RULES, "🏆 G1専用ルール（古馬・混合）"
+    else:
+        return RULE_GENERAL_FILE, DEFAULT_GENERAL_RULES, "🏇 平場・G2・G3専用ルール（古馬・混合）"
+
+
+def get_unrecapped_races_for_rule(db_df, target_rule_file, exclude_race=""):
+    """同じルールカテゴリに属する『評価済み・未回顧』のレース名リストを返す"""
+    if db_df is None or db_df.empty or "レース名" not in db_df.columns:
+        return []
+    unrecapped = []
+    for r_name, grp in db_df.groupby("レース名", sort=False):
+        r_str = str(r_name).strip()
+        if not r_str or r_str == str(exclude_race).strip():
+            continue
+        has_rank = (
+            "確定着順" in grp.columns
+            and (grp["確定着順"].astype(str).str.strip() != "").any()
+        )
+        has_memo = (
+            "回顧メモ" in grp.columns
+            and (grp["回顧メモ"].astype(str).str.strip() != "").any()
+        )
+        if has_rank or has_memo:
+            continue
+
+        saved_rule = ""
+        if "評価ルール" in grp.columns:
+            valid_r = grp["評価ルール"].dropna().astype(str).str.strip()
+            valid_r = valid_r[valid_r != ""]
+            if not valid_r.empty:
+                saved_rule = valid_r.iloc[0]
+
+        r_file, _, _ = resolve_rule_info_for_race(r_str, saved_rule)
+        if r_file == target_rule_file:
+            unrecapped.append(r_str)
+    return unrecapped
+
+
+def merge_pooled_rules_with_gemini(api_key, current_rule, pooled_items, model_name):
+    """プールに溜まった複数レースの改修案をガッチャンコして1つの統合ルール全文を生成"""
+    client = genai.Client(api_key=api_key)
+    items_text = ""
+    for idx, item in enumerate(pooled_items, 1):
+        items_text += (
+            f"\n--- 【プール {idx}件目：{item.get('race_name', '')}】 ---\n"
+            f"{item.get('diff_text', '')}\n"
+        )
+
+    merge_prompt = f"""あなたは競馬予想ロジック設計の最高責任者「ウマエル」です。
+同日・同開催期間に行われた複数レースの回顧から抽出された【複数のルール改修案（差分プール）】をすべて統合し、矛盾や重複を整理したうえで、現在の評価ルール全文へガッチャンコ反映させてください。
+
+【現在適用中の評価ルール全文】
+{current_rule}
+
+【プールされた複数レース分の改修案一覧（全{len(pooled_items)}レース分）】
+{items_text}
+
+【厳守ルール】
+1. 複数レースで共通する傾向や重複する補正は1つの洗練された条項へ綺麗に統合し、レース個別の重要な補正も漏れなく反映すること。
+2. 現在のルールタイトルに記載されているバージョン番号（例: ver.8.3）を特定し、複数レース分をまとめた1回分の改訂として、バージョン番号を必ず「+0.1」だけ繰り上げること（例: ver.8.3 → ver.8.4）。
+3. 元のルールのカテゴリ名（例：【G1専用...】等）と章立て構造（■ 0. 〜 ■ 9.）は1文字も崩さず維持すること。
+4. 出力は必ず以下の2ブロック構成のみとし、区切り文字 `---FULL_MERGED_RULE---` を挟んで出力すること（余計な前置きやマークダウン装飾は不要）。
+
+[ブロック1：全レース統合版の補正・改修サマリー]
+【複数レース一括統合・改修サマリー（対象：{', '.join([i.get('race_name', '') for i in pooled_items])}）】
+（全レースの改修ポイントを整理した箇条書き）
+
+---FULL_MERGED_RULE---
+
+[ブロック2：バージョン繰り上げ済みの完成版ルール全文]
+（現行ルールの全章立てを維持したまま、全レース分の改修を統合した完成版全文）
+"""
+    response = client.models.generate_content(
+        model=model_name,
+        contents=[merge_prompt],
+        config=types.GenerateContentConfig(temperature=0.0, seed=42),
+    )
+    return response.text
 DRAFTS_DIR = "race_drafts"
 
 # デフォルトルールテキスト定義
@@ -1405,7 +1540,7 @@ def save_to_db(new_df):
              .replace("・", "")
         )
         return any(kw in s or kw in s_norm for kw in GRADED_KEYWORDS_DB)
-        return has_grade or has_kw
+        
 
     save_races = [r for r in save_races if _is_graded_race_for_db(r)]
     if not save_races:
@@ -1498,7 +1633,7 @@ def update_db_with_recap(race_name, result_df, memo_text=""):
                 return str(v).strip()
 
         def clean_name(v):
-            return str(v).replace(" ", "").replace(" ", "").strip() if pd.notna(v) else ""
+            return str(v).replace(" ", "").replace("\u3000", "").strip() if pd.notna(v) else ""
 
         # AI結果側の検索キー作成
         res_copy = result_df.copy()
@@ -2164,10 +2299,12 @@ def render_mobile_memo_expander(df, key_prefix="main"):
             st.write(memo_text)
             st.markdown("---")
 
-def render_re_evaluation_section(current_df, active_rules, selected_model):
+def render_re_evaluation_section(current_df, active_rules, selected_model, rule_label=""):
     race_name_val = current_df['レース名'].iloc[0] if "レース名" in current_df.columns else "対象レース"
     
     with st.expander("🔄 【直前追加データ】パドック・馬体重・直前情報による再評価・見解/買い目修正", expanded=False):
+        if rule_label:
+            st.caption(f"🎯 自動適用ルール：{rule_label}")
         st.write("パドック気配、馬体重発表、直前馬場状態などの追加データを投入して、スコア・印だけでなく**「展開見解」**や**「推奨買い目」**も含めて再検証・微調整できます。")
 
         col_add1, col_add2 = st.columns([1.5, 1])
@@ -2558,7 +2695,7 @@ def render_field_mode_ui(api_key, active_selected_rule, selected_model):
 # 💬 Gemini API 連携 ウマエルAIチャットUI（スマホ広々・開閉式）
 # --------------------------------------------------
 
-def render_umael_chat_ui(df, race_title):
+def render_umael_chat_ui(df, race_title, selected_model="gemini-3.8-flash"):
     st.divider()
     sanitized_title = re.sub(r'\W+', '_', race_title)
     chat_key = f"chat_history_{sanitized_title}"
@@ -2645,7 +2782,7 @@ def render_umael_chat_ui(df, race_title):
 
                         client = genai.Client(api_key=gemini_key)
                         response = client.models.generate_content(
-                            model="gemini-3.8-flash",
+                            model=selected_model,
                             contents=contents_payload,
                             config=types.GenerateContentConfig(
                                 temperature=0.3,
@@ -3065,7 +3202,7 @@ def render_race_evaluation_view(df, is_viewer_mode=False, show_chat=True, view_m
         render_mobile_memo_expander(df, key_prefix="result")
 
     if show_chat:
-        render_umael_chat_ui(df, race_title)
+        render_umael_chat_ui(df, race_title, selected_model=selected_model)
 
 
 # --------------------------------------------------
@@ -4392,6 +4529,108 @@ elif selected_menu == "⚙️ ルール管理・アップデート":
 elif selected_menu == "🔄 回顧・精度検証":
     st.subheader("🔄 レース後回顧 ＆ 全着順自動照合 ＆ ルール自動検証")
     db_df = load_db(selected_year="全期間")
+    # 📦 ルール改修プール管理パネル（複数レース溜まっている場合の表示＆手動統合）
+    current_pool = load_rule_pool()
+    active_pool_entries = {k: v for k, v in current_pool.items() if v}
+    if active_pool_entries:
+        total_pooled_cnt = sum(len(v) for v in active_pool_entries.values())
+        with st.expander(
+            f"📦 ルール改修プール待機中（合計 {total_pooled_cnt} レース分がガッチャンコ待機中）",
+            expanded=True,
+        ):
+            st.info(
+                "💡 同じルールの未回顧レースが残っているため、改修案が一時プールされています。全レース回顧完了時に自動で統合されますが、下のボタンから今すぐ手動統合もできます！"
+            )
+            for p_rule_file, p_items in active_pool_entries.items():
+                _, p_def_rule, p_label = resolve_rule_info_for_race("", p_items[0].get("rule_label", ""))
+                if not p_items[0].get("rule_label"):
+                    # ファイル名からラベル逆引き
+                    label_map = {
+                        RULE_G1_FILE: "🏆 G1専用ルール（古馬・混合）",
+                        RULE_2YO_G1_FILE: "👶 2歳G1専用ルール",
+                        RULE_2YO_GEN_FILE: "👶 2歳G2・G3専用ルール",
+                        RULE_3YO_G1_FILE: "🐴 3歳G1専用ルール",
+                        RULE_3YO_GEN_FILE: "🐴 3歳G2・G3専用ルール",
+                        RULE_GENERAL_FILE: "🏇 平場・G2・G3専用ルール（古馬・混合）",
+                        RULE_HOKKAIDO_FILE: "🌾 北海道・洋芝専用ルール",
+                        RULE_JPN_FILE: "🐎 地方交流重賞(Jpn)専用ルール",
+                    }
+                    p_label = label_map.get(p_rule_file, p_rule_file)
+
+                st.markdown(f"**{p_label}**（蓄積中：**{len(p_items)}レース分**）")
+                for it in p_items:
+                    st.caption(f"・ `{it.get('race_name', '')}` （{it.get('saved_at', '')} プール）")
+
+                p_col1, p_col2 = st.columns([2, 1])
+                with p_col1:
+                    if st.button(
+                        f"🔥 {p_label} のプール（{len(p_items)}件）を今すぐガッチャンコ統合する",
+                        key=f"manual_merge_{p_rule_file}",
+                        use_container_width=True,
+                    ):
+                        active_key_m = load_api_key()
+                        if not active_key_m:
+                            st.error("⚠️ Gemini API Key を設定してください！")
+                        else:
+                            with st.spinner("🧠 プール中の全レース改修案をAIでガッチャンコ統合中..."):
+                                base_rule_txt = load_saved_rules(p_rule_file, p_def_rule)
+                                merged_raw = merge_pooled_rules_with_gemini(
+                                    active_key_m, base_rule_txt, p_items, selected_model
+                                )
+                                st.session_state["merged_rule_result"] = {
+                                    "rule_file": p_rule_file,
+                                    "rule_label": p_label,
+                                    "raw_text": merged_raw,
+                                    "count": len(p_items),
+                                }
+                                current_pool.pop(p_rule_file, None)
+                                save_rule_pool(current_pool)
+                                st.rerun()
+                with p_col2:
+                    if st.button(
+                        "🗑️ プールを破棄",
+                        key=f"clear_pool_{p_rule_file}",
+                        use_container_width=True,
+                    ):
+                        current_pool.pop(p_rule_file, None)
+                        save_rule_pool(current_pool)
+                        st.toast("🗑️ 該当ルールの改修プールをクリアしました！")
+                        st.rerun()
+                st.markdown("---")
+
+    # ガッチャンコ統合完了結果の表示＆ワンクリック上書き保存枠
+    if st.session_state.get("merged_rule_result"):
+        m_res = st.session_state["merged_rule_result"]
+        st.success(
+            f"🎉 【{m_res['rule_label']}】全 {m_res['count']} レース分のルール改修案をガッチャンコ統合しました！"
+        )
+        m_raw = m_res["raw_text"].strip()
+        if "---FULL_MERGED_RULE---" in m_raw:
+            m_diff, m_full = m_raw.split("---FULL_MERGED_RULE---", 1)
+        else:
+            m_diff, m_full = m_raw, m_raw
+
+        st.markdown("#### 📌 1. 全レース統合版・改修サマリー")
+        st.code(m_diff.strip(), language="text")
+
+        st.markdown("#### 📋 2. 完成版：バージョン更新済み 統合ルール全文")
+        st.code(m_full.strip(), language="text")
+
+        b_c1, b_c2 = st.columns([2, 1])
+        with b_c1:
+            if st.button(
+                f"💾 この統合ルールをそのまま「{m_res['rule_label']}」へ上書き保存する",
+                key="apply_merged_rule_direct",
+                use_container_width=True,
+            ):
+                save_rules_to_file(m_res["rule_file"], m_full.strip())
+                st.session_state.pop("merged_rule_result", None)
+                st.success(f"✅ {m_res['rule_label']} を最新バージョンへ上書き更新し、GitHubにも保存しました！")
+        with b_c2:
+            if st.button("✖ 統合結果を閉じる", key="close_merged_rule_box", use_container_width=True):
+                st.session_state.pop("merged_rule_result", None)
+                st.rerun()
+        st.divider()
 
     if db_df.empty:
         st.info("💡 過去馬データベースに予想データがありません。「📋 レース分析・予想」で解析を実行してください！")
@@ -4465,8 +4704,6 @@ elif selected_menu == "🔄 回顧・精度検証":
                             predict_summary = target_df[cols].to_string(index=False)
 
                             # --- 🎯 DB保存ルールダイレクト最優先判定（横スベリ完全遮断） ---
-                            import re
-
                             saved_rule_name = ""
                             if "評価ルール" in target_df.columns and not target_df.empty:
                                 valid_rules = target_df["評価ルール"].dropna().astype(str).str.strip()
@@ -4474,52 +4711,9 @@ elif selected_menu == "🔄 回顧・精度検証":
                                 if not valid_rules.empty:
                                     saved_rule_name = valid_rules.iloc[0]
 
-                            # 💡 画面でチェックを入れたルール文字列からダイレクトにファイルを特定！
-                            if "地方交流" in saved_rule_name or "Jpn" in saved_rule_name:
-                                rule_file = RULE_JPN_FILE
-                                def_rule = DEFAULT_JPN_RULES
-                            elif "2歳G1" in saved_rule_name:
-                                rule_file = RULE_2YO_G1_FILE
-                                def_rule = DEFAULT_2YO_G1_RULES
-                            elif "2歳G2" in saved_rule_name or "2歳G3" in saved_rule_name:
-                                rule_file = RULE_2YO_GEN_FILE
-                                def_rule = DEFAULT_2YO_GEN_RULES
-                            elif "3歳G1" in saved_rule_name:
-                                rule_file = RULE_3YO_G1_FILE
-                                def_rule = DEFAULT_3YO_G1_RULES
-                            elif "3歳G2" in saved_rule_name or "3歳G3" in saved_rule_name:
-                                rule_file = RULE_3YO_GEN_FILE
-                                def_rule = DEFAULT_3YO_GEN_RULES
-                            elif "G1専用" in saved_rule_name:
-                                rule_file = RULE_G1_FILE
-                                def_rule = DEFAULT_G1_RULES
-                            elif "北海道" in saved_rule_name or "洋芝" in saved_rule_name:
-                                rule_file = RULE_HOKKAIDO_FILE
-                                def_rule = DEFAULT_HOKKAIDO_RULES
-                            elif "平場" in saved_rule_name or "G2・G3" in saved_rule_name or "G2/G3" in saved_rule_name:
-                                rule_file = RULE_GENERAL_FILE
-                                def_rule = DEFAULT_GENERAL_RULES
-                            else:
-                                # 💡 万が一DBにルール名が無い過去データ用のバックアップ自動判別
-                                r_name_clean = str(selected_race).lower()
-                                if "2歳" in r_name_clean:
-                                    rule_file = RULE_2YO_G1_FILE if "g1" in r_name_clean else RULE_2YO_GEN_FILE
-                                    def_rule = DEFAULT_2YO_G1_RULES if "g1" in r_name_clean else DEFAULT_2YO_GEN_RULES
-                                elif "3歳" in r_name_clean:
-                                    is_3g1 = "g1" in r_name_clean or any(k in r_name_clean for k in ["皐月賞", "ダービー", "オークス", "菊花賞", "桜花賞", "nhkマイル", "秋華賞"])
-                                    rule_file = RULE_3YO_G1_FILE if is_3g1 else RULE_3YO_GEN_FILE
-                                    def_rule = DEFAULT_3YO_G1_RULES if is_3g1 else DEFAULT_3YO_GEN_RULES
-                                elif "jpn" in r_name_clean or "地方" in r_name_clean:
-                                    rule_file = RULE_JPN_FILE
-                                    def_rule = DEFAULT_JPN_RULES
-                                elif "g1" in r_name_clean:
-                                    rule_file = RULE_G1_FILE
-                                    def_rule = DEFAULT_G1_RULES
-                                else:
-                                    rule_file = RULE_GENERAL_FILE
-                                    def_rule = DEFAULT_GENERAL_RULES
-
-                            # 💡 チェックを入れたルールテキストを確実にロード！
+                            rule_file, def_rule, rule_label = resolve_rule_info_for_race(
+                                selected_race, saved_rule_name
+                            )
                             current_rule = load_saved_rules(rule_file, def_rule)
 
                             prompt = (
@@ -4654,8 +4848,6 @@ elif selected_menu == "🔄 回顧・精度検証":
                                 f"🎉 レース「{selected_race}」の複数ソース統合照合 ＆ 深掘り回顧 ＆ ルール検証が完了し、データベースに着順がプール保存されました！"
                             )
 
-                           # 🔗 共有用URLの自動生成&表示枠
-                            import urllib.parse
                             encoded_race = urllib.parse.quote(selected_race)
                             share_url = f"https://umael-pro.streamlit.app/?mode=share_recap&race={encoded_race}"
 
@@ -4682,27 +4874,102 @@ elif selected_menu == "🔄 回顧・精度検証":
                                 unsafe_allow_html=True,
                             )
 
-                            st.subheader("⚙️ 評価ルールの見直し・改修結果")
+                            st.subheader("⚙️ 評価ルールの見直し・改修結果（自動プール＆一括統合対応）")
                             rule_update_clean = rule_update_part.strip()
+                            pool_data = load_rule_pool()
+                            existing_items = pool_data.get(rule_file, [])
+                            unrecapped_others = get_unrecapped_races_for_rule(
+                                db_df, rule_file, exclude_race=selected_race
+                            )
+
                             if "【ルール変更なし】" in rule_update_clean:
                                 st.success(
-                                    "✅ 今回のレース検証結果：現行ルール・ロジックのままで問題ありません。"
+                                    "✅ 今回のレース検証結果：このレース単体でのルール変更はありません。"
                                 )
+                                if existing_items and not unrecapped_others:
+                                    st.info(
+                                        f"📦 なお、同じ【{rule_label}】で過去にプールされていた {len(existing_items)} レース分の改修案について、未回顧レースがすべて完了しました！画面上部のプールパネルから一括統合できます。"
+                                    )
                             else:
-                                st.warning("⚠️ 新しいルール改修案が提案されました！")
-
                                 if "---FULL_MERGED_RULE---" in rule_update_clean:
                                     diff_summary, full_rule_body = rule_update_clean.split("---FULL_MERGED_RULE---", 1)
                                 else:
                                     diff_summary = rule_update_clean
                                     full_rule_body = f"{current_rule}\n\n=========================================\n【今回のレース回顧に基づく追記・改修案】\n=========================================\n{rule_update_clean}"
 
-                                st.markdown("#### 📌 1. 今回の補正・改修部分（バージョン更新内容）")
-                                st.code(diff_summary.strip(), language="text")
+                                # 同レース名が既にプールにあれば上書き更新
+                                updated_items = [
+                                    it for it in existing_items if it.get("race_name") != selected_race
+                                ]
+                                updated_items.append(
+                                    {
+                                        "race_name": selected_race,
+                                        "rule_label": rule_label,
+                                        "diff_text": diff_summary.strip(),
+                                        "saved_at": time.strftime("%Y-%m-%d %H:%M"),
+                                    }
+                                )
 
-                                st.markdown("#### 📋 2. 保存用：バージョン更新済み 完全統合ルール全文（ワンタップコピー用）")
-                                st.write("💡 **以下の枠内をコピーして「⚙️ ルール管理・アップデート」画面へそのまま貼り付け保存してください：**")
-                                st.code(full_rule_body.strip(), language="text")
+                                # パターンA：まだ同じルールの「未回顧レース」が残っている場合 → プールして待機！
+                                if unrecapped_others:
+                                    pool_data[rule_file] = updated_items
+                                    save_rule_pool(pool_data)
+                                    st.info(
+                                        f"📦 **【ルール改修を一時プールしました（現在 {len(updated_items)} レース分蓄積中）】**\n\n"
+                                        f"同じ **{rule_label}** に属する未回顧レースがまだ **{len(unrecapped_others)} 件** 残っています：\n"
+                                        f"👉 残り未回顧：`{', '.join(unrecapped_others)}`\n\n"
+                                        f"全てのレースの回顧が終わった瞬間に、今回分も含めて**自動で1つのルールへガッチャンコ統合**します！"
+                                    )
+                                    st.markdown("#### 📌 今回プールに保存された改修案（差分メモ）")
+                                    st.code(diff_summary.strip(), language="text")
+
+                                # パターンB：未回顧レースが0件（全レース完了！）の場合
+                                else:
+                                    # 過去プール分も含めて2レース以上ある場合は自動でガッチャンコ統合！
+                                    if len(updated_items) >= 2:
+                                        st.success(
+                                            f"🎊 **【{rule_label} の全レース回顧が完了！】** プールされていた全 **{len(updated_items)} レース分**（`{', '.join([i['race_name'] for i in updated_items])}`）の改修案を自動でガッチャンコ統合します！"
+                                        )
+                                        merged_raw_auto = merge_pooled_rules_with_gemini(
+                                            active_key, current_rule, updated_items, selected_model
+                                        )
+                                        if "---FULL_MERGED_RULE---" in merged_raw_auto:
+                                            final_diff, final_full = merged_raw_auto.split("---FULL_MERGED_RULE---", 1)
+                                        else:
+                                            final_diff, final_full = merged_raw_auto, merged_raw_auto
+
+                                        # 統合完了したのでプールをクリアしてセッションに保持
+                                        pool_data.pop(rule_file, None)
+                                        save_rule_pool(pool_data)
+                                        st.session_state["merged_rule_result"] = {
+                                            "rule_file": rule_file,
+                                            "rule_label": rule_label,
+                                            "raw_text": merged_raw_auto,
+                                            "count": len(updated_items),
+                                        }
+
+                                        st.markdown("#### 📌 1. 全レース統合版・改修サマリー（バージョン更新内容）")
+                                        st.code(final_diff.strip(), language="text")
+
+                                        st.markdown("#### 📋 2. 完成版：バージョン更新済み 統合ルール全文")
+                                        st.code(final_full.strip(), language="text")
+                                        st.info("👆 画面上部の **「💾 この統合ルールをそのまま上書き保存する」** ボタンから一発で反映・永久保存できます！")
+
+                                    # 1レース単独だった場合は通常通り出力
+                                    else:
+                                        st.warning("⚠️ 新しいルール改修案が提案されました！")
+                                        st.session_state["merged_rule_result"] = {
+                                            "rule_file": rule_file,
+                                            "rule_label": rule_label,
+                                            "raw_text": f"{diff_summary.strip()}\n---FULL_MERGED_RULE---\n{full_rule_body.strip()}",
+                                            "count": 1,
+                                        }
+                                        st.markdown("#### 📌 1. 今回の補正・改修部分（バージョン更新内容）")
+                                        st.code(diff_summary.strip(), language="text")
+
+                                        st.markdown("#### 📋 2. 保存用：バージョン更新済み 完全統合ルール全文")
+                                        st.code(full_rule_body.strip(), language="text")
+                                        st.info("👆 画面上部の **「💾 この統合ルールをそのまま上書き保存する」** ボタンから一発で反映・永久保存できます！")
 
                         except Exception as e:
                             st.error(f"❌ 回顧処理中にエラーが発生しました: {e}")
