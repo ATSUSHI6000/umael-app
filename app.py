@@ -663,7 +663,7 @@ def clean_race_name_from_filename(filename):
     cleaned = unicodedata.normalize('NFKC', base_name)
     
     noise_patterns = [
-        r"競馬新聞", r"競馬新", r"新聞", r"出馬表", r"馬柱", r"確定データ", r"確定",
+        r"競馬新聞", r"競馬新", r"出馬表", r"馬柱", r"確定データ", r"確定",
         r"過去データ", r"過去", r"傾向", r"回顧", r"データ", r"全ページ", r"印刷"
     ]
     for pat in noise_patterns:
