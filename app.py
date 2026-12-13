@@ -1,21 +1,26 @@
+import base64
+import datetime
 import importlib
 import io
 import json
 import os
 import re
 import shutil
+import string
 import time
+import traceback
 import unicodedata
-import urllib.request
 import urllib.parse
+import urllib.request
+
 from google import genai
 from google.genai import types
+import gspread
+from google.oauth2.service_account import Credentials
 import pandas as pd
 import pdfplumber
 import pypdf
 import streamlit as st
-import gspread
-from google.oauth2.service_account import Credentials
 
 # 連携対象の「競馬分析用シート」ID
 SPREADSHEET_ID = "1-WuffPHvbPHcdgb20pV4k9VZG7jeE8RAEhI83a2ScNo"
@@ -1004,7 +1009,7 @@ def sanitize_dataframe_columns(df):
     if "総合スコア" in df.columns:
         df["総合スコア"] = pd.to_numeric(df["総合スコア"].astype(str).str.replace("点", "").str.strip(), errors="coerce").fillna(0).astype(int)
 
-    def clean_pop_number(val):
+    def _clean_pop_int(val):
         if pd.isna(val) or val is None:
             return ""
         s = str(val).replace("人気", "").strip()
@@ -1012,9 +1017,9 @@ def sanitize_dataframe_columns(df):
         return int(m.group()) if m else ""
 
     if "予想人気" in df.columns:
-        df["予想人気"] = df["予想人気"].apply(clean_pop_number)
+        df["予想人気"] = df["予想人気"].apply(_clean_pop_int)
     if "単勝人気" in df.columns:
-        df["単勝人気"] = df["単勝人気"].apply(clean_pop_number)
+        df["単勝人気"] = df["単勝人気"].apply(_clean_pop_int)
 
     for col in ["評価", "軸", "ヒモ", "注", "切り", "メモ", "総合スコア", "レース質展開予想", "推奨買い目", "信頼度", "波乱度"]:
         if col not in df.columns:
@@ -1046,36 +1051,17 @@ def sanitize_dataframe_columns(df):
         row["評価"] = current_eval
         memo_raw = str(row.get("メモ", "")).strip()
 
-        if current_eval in ["S"]:
-            label = "【推奨】"
-        elif current_eval in ["A+", "A", "B+"]:
-            label = "【ヒモ】"
-        elif current_eval in ["B"]:
-            label = "【注】"
-        else:
-            label = "【切り】"
-
-        if "【縦横比較】" in memo_raw and "【反証】" in memo_raw:
-            cleaned_m = re.sub(r"^【(推奨|ヒモ|注|切り)】", "", memo_raw).strip()
-            row["メモ"] = f"{label}{cleaned_m}"
-        else:
-            horse_no = str(row.get("馬番", "")).strip()
-            jiko = "【縦横比較】" + (memo_raw if memo_raw else "過去実績および同条件の適性を比較。展開・馬場バイアスとの適合度を査定。")
-            pro = "【プロ評価】プロ評価でも評価が分かれる一戦。仕上がり・気配を重視。"
-            time_bp = "【タイム評価/BP】近走タイム指数（TI）および中間時計を算出・換算。"
-            fb_wt_rs = f"【FB/WT/RS】FB:{horse_no}番枠、WT:馬体重順調、RS:脚質適性照合。"
-
-            if current_eval in ["S", "A+", "A"]:
-                hansho = "【反証】重賞の展開過熱によるオーバーペースや、他馬からのマークが厳しくなる懸念あり。"
-            else:
-                hansho = "【反証】格上相手のスピード勝負において追走負荷が高く、決め手比べで見劣るリスクが高い。"
-
-            special_label = f"【特殊ラベル】{current_eval}評価 / 適性査定済"
-            row["メモ"] = f"{label}{jiko}{pro}{time_bp}{fb_wt_rs}{hansho}{special_label}"
+        if not memo_raw or memo_raw in ["-", "nan", "None"]:
+            row["メモ"] = f"【縦横比較】総合スコア{score}点（{current_eval}評価）。過去実績・展開・馬場適性を総合査定。"
 
         return row
 
     df = df.apply(calc_eval_and_marks, axis=1)
+
+    def _sync_memo_prefix(memo_text, label_prefix):
+        m_str = str(memo_text or "").strip()
+        cleaned = re.sub(r"^【(推奨|ヒモ|注|切り)】\s*", "", m_str).strip()
+        return f"{label_prefix} {cleaned}" if cleaned else label_prefix
 
     if "レース名" in df.columns:
         processed_groups = []
@@ -1095,6 +1081,7 @@ def sanitize_dataframe_columns(df):
                     r_dict["ヒモ"] = ""
                     r_dict["注"] = ""
                     r_dict["切り"] = ""
+                    r_dict["メモ"] = _sync_memo_prefix(r_dict.get("メモ", ""), "【推奨】")
                     has_assigned_jiku = True
                 else:
                     r_dict["軸"] = ""
@@ -1102,14 +1089,17 @@ def sanitize_dataframe_columns(df):
                         r_dict["ヒモ"] = "〇"
                         r_dict["注"] = ""
                         r_dict["切り"] = ""
+                        r_dict["メモ"] = _sync_memo_prefix(r_dict.get("メモ", ""), "【ヒモ】")
                     elif c_eval in ["B"]:
                         r_dict["ヒモ"] = ""
                         r_dict["注"] = "〇"
                         r_dict["切り"] = ""
+                        r_dict["メモ"] = _sync_memo_prefix(r_dict.get("メモ", ""), "【注】")
                     else:
                         r_dict["ヒモ"] = ""
                         r_dict["注"] = ""
                         r_dict["切り"] = "〇"
+                        r_dict["メモ"] = _sync_memo_prefix(r_dict.get("メモ", ""), "【切り】")
                 g_rows.append(r_dict)
             processed_groups.append(pd.DataFrame(g_rows))
 
@@ -2302,6 +2292,10 @@ def render_mobile_memo_expander(df, key_prefix="main"):
 def render_re_evaluation_section(current_df, active_rules, selected_model, rule_label=""):
     race_name_val = current_df['レース名'].iloc[0] if "レース名" in current_df.columns else "対象レース"
     
+    reeval_msg_key = f"reeval_success_msg_{race_name_val}"
+    if st.session_state.get(reeval_msg_key):
+        st.success(st.session_state.pop(reeval_msg_key))
+    
     with st.expander("🔄 【直前追加データ】パドック・馬体重・直前情報による再評価・見解/買い目修正", expanded=False):
         if rule_label:
             st.caption(f"🎯 自動適用ルール：{rule_label}")
@@ -2378,7 +2372,7 @@ def render_re_evaluation_section(current_df, active_rules, selected_model, rule_
 
                                 save_to_db(updated_df)
                                 st.session_state["analyzed_df"] = updated_df
-                                st.success(f"🎉 **【直前データを反映完了】**\n\n{summary_msg}")
+                                st.session_state[reeval_msg_key] = f"🎉 **【直前データを反映完了】**\n\n{summary_msg}"
                                 st.rerun()
 
                     except Exception as e:
@@ -2543,7 +2537,7 @@ def render_field_mode_ui(api_key, active_selected_rule, selected_model):
         try:
             t1, _, t2, _, t3, _, _, _, _, _ = load_draft_data(r)
             raw_joined = f"{t1}\n{t2}\n{t3}".strip()
-            top_header = raw_joined[:300]
+            top_header = raw_joined[:800]
         except Exception:
             top_header = ""
 
@@ -2946,8 +2940,17 @@ def render_race_evaluation_view(df, is_viewer_mode=False, show_chat=True, view_m
         st.info("🔗 **レース名入り評価結果 専用共有URL（コピーして共有できます）:**")
         st.code(share_url, language="text")
 
-        active_selected_rule = load_saved_rules(RULE_G1_FILE, DEFAULT_G1_RULES)
-        render_re_evaluation_section(df, active_selected_rule, "gemini-3.8-flash")
+        saved_rule_name = ""
+        if "評価ルール" in df.columns and not df.empty:
+            valid_rules = df["評価ルール"].dropna().astype(str).str.strip()
+            valid_rules = valid_rules[valid_rules != ""]
+            if not valid_rules.empty:
+                saved_rule_name = valid_rules.iloc[0]
+
+        rule_file, def_rule, rule_label = resolve_rule_info_for_race(race_title, saved_rule_name)
+        active_selected_rule = load_saved_rules(rule_file, def_rule)
+        current_model = st.session_state.get("selected_model_unique", "gemini-3.8-flash")
+        render_re_evaluation_section(df, active_selected_rule, current_model, rule_label=rule_label)
 
     def render_summary_body():
         st.markdown(
@@ -3202,7 +3205,7 @@ def render_race_evaluation_view(df, is_viewer_mode=False, show_chat=True, view_m
         render_mobile_memo_expander(df, key_prefix="result")
 
     if show_chat:
-        render_umael_chat_ui(df, race_title, selected_model=selected_model)
+        render_umael_chat_ui(df, race_title, selected_model=current_model)
 
 
 # --------------------------------------------------
@@ -3221,7 +3224,7 @@ st.markdown("""
         --umael-text-color: #ffffff;
     }
 
-    /* 全体コンテナの上部余白（見切れ防止） */
+    /* 全体コンテナの上部余白（PC表示時の見切れ防止） */
     .main .block-container,
     div[data-testid="stMainBlockContainer"],
     div[data-testid="stAppViewBlockContainer"],
@@ -3231,6 +3234,33 @@ st.markdown("""
         padding-left: 1rem !important;
         padding-right: 1rem !important;
         padding-top: 3.5rem !important;
+    }
+
+    /* スマホ縦持ち・横持ち（幅950px以下）で左右・上下の余白を極限まで削り全幅表示 */
+    @media (max-width: 950px) {
+        .main .block-container,
+        div[data-testid="stMainBlockContainer"],
+        div[data-testid="stAppViewBlockContainer"],
+        section.main > div {
+            max-width: 100% !important;
+            width: 100% !important;
+            padding-top: 2.2rem !important;
+            padding-bottom: 1.5rem !important;
+            padding-left: 0.45rem !important;
+            padding-right: 0.45rem !important;
+        }
+    }
+
+    /* スマホ横向き（landscape）時はさらに上の余白を詰めて表の縦幅を最大化 */
+    @media (orientation: landscape) and (max-height: 520px) {
+        .main .block-container,
+        div[data-testid="stMainBlockContainer"],
+        div[data-testid="stAppViewBlockContainer"],
+        section.main > div {
+            padding-top: 1.6rem !important;
+            padding-left: 0.4rem !important;
+            padding-right: 0.4rem !important;
+        }
     }
 
     /* 基本テキスト・見出し・ラベルの白文字（textareaなどの入力欄を除外） */
@@ -4679,17 +4709,30 @@ elif selected_menu == "🔄 回顧・精度検証":
                         "🏇 AIが全結果データを統合し、全着順を照合・深掘り長文回顧＆ルール検証中..."
                     ):
                         try:
-                            raw_result = res_text_input if res_text_input else ""
-                            
+                            raw_result = res_text_input.strip() if res_text_input else ""
+                            attached_media_names = []
+
                             if res_file_inputs:
                                 for res_file in res_file_inputs:
                                     res_file.seek(0)
-                                    if res_file.name.lower().endswith(".pdf"):
+                                    fname_lower = res_file.name.lower()
+                                    if fname_lower.endswith(".pdf"):
                                         pdf_txt = extract_text_from_pdf(res_file, page_option="全ページ")
-                                        raw_result += f"\n=========================================\n【結果ファイル: {res_file.name}】\n=========================================\n" + pdf_txt
-                                    elif res_file.name.lower().endswith((".txt", ".csv")):
+                                        if pdf_txt.strip():
+                                            raw_result += f"\n=========================================\n【結果ファイル: {res_file.name}】\n=========================================\n" + pdf_txt
+                                        attached_media_names.append(res_file.name)
+                                    elif fname_lower.endswith((".txt", ".csv")):
                                         txt_data = res_file.read().decode("utf-8", errors="ignore")
                                         raw_result += f"\n=========================================\n【結果ファイル: {res_file.name}】\n=========================================\n" + txt_data
+                                    elif fname_lower.endswith((".png", ".jpg", ".jpeg")):
+                                        attached_media_names.append(res_file.name)
+
+                            if attached_media_names:
+                                media_note = (
+                                    f"\n【添付結果画像・PDFファイル: {', '.join(attached_media_names)}】\n"
+                                    "※添付された画像・PDF内のレース結果表（確定着順・馬番・馬名・単勝人気・確定オッズ・タイム・上り3F・通過順・コメント等）を視覚的に隅々まで読み取り、全頭分のデータとして統合してください。\n"
+                                )
+                                raw_result = (raw_result + "\n" + media_note).strip()
 
                             target_df = db_df[
                                 db_df["レース名"].astype(str) == str(selected_race)
@@ -4953,7 +4996,7 @@ elif selected_menu == "🔄 回顧・精度検証":
 
                                         st.markdown("#### 📋 2. 完成版：バージョン更新済み 統合ルール全文")
                                         st.code(final_full.strip(), language="text")
-                                        st.info("👆 画面上部の **「💾 この統合ルールをそのまま上書き保存する」** ボタンから一発で反映・永久保存できます！")
+                                        st.info(f"👆 画面上部の「統合済みルール案・上書き保存」パネルから「{rule_label}」へ上書き保存できます。")
 
                                     # 1レース単独だった場合は通常通り出力
                                     else:
@@ -4969,7 +5012,7 @@ elif selected_menu == "🔄 回顧・精度検証":
 
                                         st.markdown("#### 📋 2. 保存用：バージョン更新済み 完全統合ルール全文")
                                         st.code(full_rule_body.strip(), language="text")
-                                        st.info("👆 画面上部の **「💾 この統合ルールをそのまま上書き保存する」** ボタンから一発で反映・永久保存できます！")
+                                        st.info(f"👆 画面上部の「統合済みルール案・上書き保存」パネルから「{rule_label}」へ上書き保存できます。")
 
                         except Exception as e:
                             st.error(f"❌ 回顧処理中にエラーが発生しました: {e}")
