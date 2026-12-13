@@ -4791,6 +4791,9 @@ elif selected_menu == "🔄 回顧・精度検証":
                             prompt = (
                                 "あなたは競馬予想プロフェッショナル「AI」です。\n"
                                 "以下の「予想データ」「現在適用中の評価ルール」「実際のレース結果データ（複数ソース統合版）」を突き合わせ、全着順テーブル、プロ視点による詳細で長文の【本格レース回顧・見解レポート】、および【ルール改修案の自動判定】を行ってください。\n\n"
+                                "【★海外G1・Web自動パトロール補足指示（重要）】\n"
+                                "提供された結果データに「通過順」「ラップ・ペース詳細」「外国馬のレースぶり・陣営コメント」が不足している場合は、必ずGoogle検索を実行し、日本語（JRA-VAN Ver.World・netkeiba等）および英語（HKJC公式・Racing Post・BloodHorse等の現地レースレポート）の情報を検索・統合してください。\n"
+                                "特に1〜3着馬および注目馬について、『逃げ粘り・先行抜け出し・好位差し・後方一気』のどの戦法で、直線でどの位置からどう伸びたのかを客観的事実に基づいて正確に記述してください。\n\n"
                                 f"【予想データ】\n{predict_summary}\n\n"
                                 f"【現在適用中の評価ルール】\n{current_rule}\n\n"
                                 f"【実際のレース結果データ（複数ソース統合版）】\n{raw_result}\n\n"
@@ -4850,7 +4853,8 @@ elif selected_menu == "🔄 回顧・精度検証":
                                 model=selected_model,
                                 contents=contents_list,
                                 config=types.GenerateContentConfig(
-                                    temperature=0.0, seed=42
+                                    tools=[types.Tool(google_search=types.GoogleSearch())],
+                                    temperature=1.0,
                                 ),
                             )
                             ai_res_out = response.text
@@ -4945,6 +4949,20 @@ elif selected_menu == "🔄 回顧・精度検証":
                                 """,
                                 unsafe_allow_html=True,
                             )
+
+                            # 🌐 AIがネットパトロールで参照したWebソースを表示
+                            try:
+                                g_meta = response.candidates[0].grounding_metadata
+                                if g_meta and getattr(g_meta, "grounding_chunks", None):
+                                    with st.expander("🌐 AIがネットパトロールで参照したレース記事・情報源"):
+                                        seen_uris = set()
+                                        for chunk in g_meta.grounding_chunks:
+                                            web_info = getattr(chunk, "web", None)
+                                            if web_info and web_info.uri and web_info.uri not in seen_uris:
+                                                seen_uris.add(web_info.uri)
+                                                st.markdown(f"・ [{web_info.title or web_info.uri}]({web_info.uri})")
+                            except Exception:
+                                pass
 
                             st.subheader("⚙️ 評価ルールの見直し・改修結果（自動プール＆一括統合対応）")
                             rule_update_clean = rule_update_part.strip()
