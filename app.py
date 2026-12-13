@@ -3484,6 +3484,34 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
+def sort_df_by_finish_order(df: pd.DataFrame) -> pd.DataFrame:
+    if df is None or df.empty or "確定着順" not in df.columns:
+        return df
+    temp_df = df.copy()
+
+    # normalize_rankがあれば正規化し、数字を抽出（中止・取消・空欄は999で一番下へ）
+    ranks_str = temp_df["確定着順"].apply(
+        lambda x: normalize_rank(x) if "normalize_rank" in globals() else str(x)
+    )
+    temp_df["_sort_rank"] = pd.to_numeric(
+        ranks_str.astype(str).str.extract(r"(\d+)")[0],
+        errors="coerce"
+    ).fillna(999)
+
+    sort_cols = ["_sort_rank"]
+    ascending_flags = [True]
+
+    if "総合スコア" in temp_df.columns:
+        temp_df["_sort_score"] = pd.to_numeric(
+            temp_df["総合スコア"].astype(str).str.replace("点", "").str.strip(),
+            errors="coerce"
+        ).fillna(0)
+        sort_cols.append("_sort_score")
+        ascending_flags.append(False)
+
+    drop_cols = [c for c in ["_sort_rank", "_sort_score"] if c in temp_df.columns]
+    temp_df = temp_df.sort_values(by=sort_cols, ascending=ascending_flags).drop(columns=drop_cols)
+    return temp_df.reset_index(drop=True)
 
 # --------------------------------------------------
 # 🧭 URLパラメーター共有ロジック（予想共有 ＆ 回顧共有）
@@ -3528,6 +3556,7 @@ if mode_param in ["share", "share_recap"] and race_param:
                     ] if c in matched_df.columns
                 ]
                 disp_result_df = matched_df[target_cols].copy()
+                disp_result_df = sort_df_by_finish_order(disp_result_df)
 
                 def highlight_ranks_share(row):
                     rank_val = normalize_rank(row.get("確定着順", ""))
@@ -5128,6 +5157,7 @@ elif selected_menu == "📝 回顧・精度検証一覧（プール）":
                 ] if c in race_df.columns
             ]
             disp_result_df = race_df[target_cols].copy()
+            disp_result_df = sort_df_by_finish_order(disp_result_df)
 
             def highlight_ranks_view(row):
                 rank_val = normalize_rank(row.get("確定着順", ""))
