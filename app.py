@@ -3525,7 +3525,7 @@ race_param = query_params.get("race", "")
 if race_param and not mode_param:
     mode_param = "share_recap"
 
-# 共通スタイルの適用 (共有画面ではヘッダーやサイドバーを非表示)
+# 共通スタイルの適用 (共有画面ではヘッダーやサイドバー、右下の管理バッジを非表示)
 if mode_param in ["share", "share_recap"] and race_param:
     st.markdown("""
     <style>
@@ -3533,6 +3533,24 @@ if mode_param in ["share", "share_recap"] and race_param:
         div[data-testid="stSidebarCollapseButton"] { display: none !important; }
         header[data-testid="stHeader"] { display: none !important; }
         div[data-testid="stDecoration"] { display: none !important; }
+
+        /* 右下の王冠(Manage app)・作成者アバター・Streamlitバッジを完全非表示 */
+        [data-testid="manage-app-button"],
+        button[title="Manage app"],
+        button[aria-label="Manage app"],
+        [class*="viewerBadge"],
+        [class*="profileContainer"],
+        [class*="profilePreview"],
+        div[data-testid="stStatusWidget"],
+        a[href*="share.streamlit.io"],
+        a[href*="streamlit.io/cloud"],
+        #MainMenu,
+        footer {
+            display: none !important;
+            visibility: hidden !important;
+            opacity: 0 !important;
+            pointer-events: none !important;
+        }
     </style>
     """, unsafe_allow_html=True)
 
