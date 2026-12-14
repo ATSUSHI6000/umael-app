@@ -3594,10 +3594,17 @@ if mode_param in ["share", "share_recap"] and race_param:
 
                 st.markdown("### 📝 詳細レース回顧・見解レポート")
                 if recap_text:
+                    # 共有画面では「5. 【予想ロジック・指数との整合性検証】」以降を非表示にする
+                    share_recap_text = re.split(
+                        r"\n\s*(?:📊\s*)?[5５]\s*[\.．]?\s*【予想ロジック",
+                        recap_text,
+                        maxsplit=1
+                    )[0].strip()
+
                     st.markdown(
                         f"""
                         <div class="recap-box">
-{recap_text}
+{share_recap_text}
                         </div>
                         """,
                         unsafe_allow_html=True,
