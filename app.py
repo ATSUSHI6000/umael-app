@@ -1243,6 +1243,7 @@ def load_db_from_sheet():
 import traceback
 
 def save_db_to_sheet(df):
+    return
     """結果・回顧取り込み時のみ実行される安全版スプレッドシート同期処理"""
     gc = get_gspread_client()
     if not gc:
@@ -1924,6 +1925,83 @@ def analyze_data_with_gemini(
     client = genai.Client(api_key=api_key)
     prompt_rules = str(active_rules)
 
+    # 🗄 過去馬データベース（umael_database.csv）から該当馬の戦績・勝因敗因を自動抽出
+    past_db_context = ""
+    try:
+        past_db = load_db(selected_year="全期間")
+        if not past_db.empty and "馬名" in past_db.columns:
+            all_input_text_clean = (
+                f"{text_group1}\n{text_group2}\n{text_group3}\n{text_group4}"
+                .replace(" ", "")
+                .replace("\u3000", "")
+            )
+            past_db["_clean_name"] = (
+                past_db["馬名"].astype(str).str.replace(" ", "").str.replace("\u3000", "").str.strip()
+            )
+            unique_db_horses = [
+                n for n in past_db["_clean_name"].unique() if len(n) >= 2
+            ]
+
+            matched_names = [
+                n for n in unique_db_horses if n in all_input_text_clean
+            ]
+
+            target_past_df = pd.DataFrame()
+            is_image_fallback = False
+
+            if matched_names:
+                target_past_df = past_db[past_db["_clean_name"].isin(matched_names)].copy()
+            elif len(all_input_text_clean.strip()) < 100:
+                # 画像スクショのみで馬名テキストがない場合は、着順・勝因敗因が記録済みの直近データを渡す
+                has_recap_mask = (
+                    (past_db.get("確定着順", pd.Series([""] * len(past_db))).astype(str).str.strip() != "")
+                    | (past_db.get("勝因・敗因ショートメモ", pd.Series([""] * len(past_db))).astype(str).str.strip() != "")
+                )
+                target_past_df = past_db[has_recap_mask].tail(200).copy()
+                is_image_fallback = True
+
+            if not target_past_df.empty:
+                history_lines = []
+                for _, p_row in target_past_df.iterrows():
+                    p_horse = str(p_row.get("馬名", "")).strip()
+                    p_race = str(p_row.get("レース名", "")).strip()
+                    p_rank = str(p_row.get("確定着順", "")).strip() or "未確定"
+                    p_pop = str(p_row.get("単勝人気", "")).strip() or str(p_row.get("予想人気", "")).strip() or "-"
+                    p_score = str(p_row.get("総合スコア", "")).strip()
+                    p_eval = str(p_row.get("評価", "")).strip()
+                    p_short_memo = str(p_row.get("勝因・敗因ショートメモ", "")).strip()
+                    p_eval_memo = str(p_row.get("メモ", "")).strip()
+
+                    line = (
+                        f"・馬名: {p_horse} ｜ 過去レース: {p_race} ｜ 確定着順: {p_rank}着（{p_pop}人気）"
+                        f" ｜ 当時評価: {p_eval}({p_score}点)"
+                    )
+                    if p_short_memo:
+                        line += f" ｜ 【回顧・勝因敗因】: {p_short_memo}"
+                    if p_eval_memo:
+                        line += f" ｜ 【当時分析】: {p_eval_memo[:120]}"
+                    history_lines.append(line)
+
+                fallback_note = (
+                    "※今回は出馬表が画像中心のため、過去DBの回顧済み履歴リストを提示します。今回の出走馬に該当する馬のみ抽出して評価に反映してください（該当しない馬は絶対に出力に含めないこと）。\n"
+                    if is_image_fallback
+                    else ""
+                )
+                past_db_context = (
+                    "\n=== 【グループ6：過去馬データベース（umael_database）蓄積戦績・勝因敗因カルテ（自動抽出）】 ===\n"
+                    f"{fallback_note}"
+                    "※以下の過去データは、今回の出走馬が過去に出走したレースの確定着順およびAI回顧で特定された『勝因・敗因』の一次記録です。\n"
+                    "・『不利・展開不向き・馬場不適で敗れた（巻き返し候補）』の敗因記録がある馬は、今回条件が好転するなら積極的に加点・評価引き上げを行ってください。\n"
+                    "・『展開利や内枠に恵まれて好走した（過剰人気注意）』の勝因記録がある馬は、今回条件が厳しくなるなら過大評価せず厳格に査定してください。\n"
+                    "・また、メモ欄（【縦横比較】や【反証】）にも過去の勝因・敗因ファクトを具体的に織り込んで記述してください。\n\n"
+                    + "\n".join(history_lines)
+                    + "\n"
+                )
+                if matched_names:
+                    st.toast(f"🗄 過去馬DBから {len(matched_names)} 頭の過去戦績・勝因敗因を自動連携しました！")
+    except Exception:
+        past_db_context = ""
+
     json_prompt = f"""{prompt_rules}
 
 【★レース名・グレードの厳格特定＆適合ルール（絶対厳守）】
@@ -2014,7 +2092,7 @@ G1であっても大波乱・波乱含みの要素がある場合、または中
 
 === 【グループ5：プロ予想・YouTube字幕・Web参考URL抽出データ】 ===
 {text_group5}
-
+{past_db_context}
 【出力形式】
 以下のJSON形式のみを出力してください。
 
