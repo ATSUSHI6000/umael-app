@@ -4001,39 +4001,15 @@ if selected_menu == "📋 レース分析・予想":
 
     uploader_ver = st.session_state.get("uploader_key_ver", 0)
 
-    col1, col2, col3, col4 = st.columns(4)
-
-    with col1:
-        files_group1 = st.file_uploader(
-            "1. 出馬表・枠順・近5走・血統",
-            type=["txt", "csv", "pdf", "png", "jpg", "jpeg"],
-            accept_multiple_files=True,
-            key=f"fg1_{uploader_ver}",
-        )
-
-    with col2:
-        files_group2 = st.file_uploader(
-            "2. 競馬ブック・調教データ",
-            type=["txt", "csv", "pdf", "png", "jpg", "jpeg"],
-            accept_multiple_files=True,
-            key=f"fg2_{uploader_ver}",
-        )
-
-    with col3:
-        files_group3 = st.file_uploader(
-            "3. 当日・前日の傾向・馬場情報",
-            type=["txt", "csv", "pdf", "png", "jpg", "jpeg"],
-            accept_multiple_files=True,
-            key=f"fg3_{uploader_ver}",
-        )
-
-    with col4:
-        files_group4 = st.file_uploader(
-            "4. その他各種データ",
-            type=["txt", "csv", "pdf", "png", "jpg", "jpeg"],
-            accept_multiple_files=True,
-            key=f"fg4_{uploader_ver}",
-        )
+    files_group1 = st.file_uploader(
+        "1. レース資料一括アップロード（出馬表・枠順・血統・調教・馬場傾向・その他すべてまとめて選択OK）",
+        type=["txt", "csv", "pdf", "png", "jpg", "jpeg"],
+        accept_multiple_files=True,
+        key=f"fg1_{uploader_ver}",
+    )
+    files_group2 = []
+    files_group3 = []
+    files_group4 = []
 
     pdf_page_opt = st.radio(
         "📄 競馬ブックPDFの読み込み範囲",
@@ -4044,7 +4020,7 @@ if selected_menu == "📋 レース分析・予想":
 
     st.write("")
     urls_group5_input = st.text_area(
-        "🔗 5. プロ予想・YouTube・Web参考URL（改行して複数貼り付けOK）",
+        "🔗 2. プロ予想・YouTube・Web参考URL（改行して複数貼り付けOK）",
         height=90,
         placeholder="https://www.youtube.com/watch?v=...\nhttps://note.com/...",
         key=f"ug5_{uploader_ver}",
