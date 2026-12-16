@@ -1970,6 +1970,7 @@ def analyze_data_with_gemini(
                     p_score = str(p_row.get("総合スコア", "")).strip()
                     p_eval = str(p_row.get("評価", "")).strip()
                     p_short_memo = str(p_row.get("勝因・敗因ショートメモ", "")).strip()
+                    p_lap_memo = str(p_row.get("個別ラップデータ", "")).strip()
                     p_eval_memo = str(p_row.get("メモ", "")).strip()
 
                     line = (
@@ -1978,6 +1979,8 @@ def analyze_data_with_gemini(
                     )
                     if p_short_memo:
                         line += f" ｜ 【回顧・勝因敗因】: {p_short_memo}"
+                    if p_lap_memo:
+                        line += f" ｜ 【公式ラップ・速度・位置推移】: {p_lap_memo}"
                     if p_eval_memo:
                         line += f" ｜ 【当時分析】: {p_eval_memo[:120]}"
                     history_lines.append(line)
@@ -3846,7 +3849,7 @@ selected_menu = st.radio(
         "📊 評価データ一覧（プール）",
         "📝 回顧・精度検証一覧（プール）",
         "🗄 過去馬データベース（プール）",
-        "📥 過去CSVデータ取込",
+        "📥 過去CSVデータ・各馬ラップPDF取込",
     ],
     horizontal=True,
     index=0,
@@ -3924,7 +3927,12 @@ if selected_menu == "📋 レース分析・予想":
         "   各馬のコース適性（大箱/小回り、ワンターン/4コーナー、急坂/平坦）と「枠順」「脚質」を、推測したトラックバイアスおよび展開適合度と掛け合わせて柔軟に評価してください。バイアスと舞台適性が100%合致する馬には【馬場点】【展開点】へ「バイアス適合バフ（+8点〜+12点）」を優先加算し、逆にバイアスと完全逆行する人気馬には「バイアス逆行デバフ（-3点〜-6点）」を課して評価を落としてください。\n\n"
         "4. 【縦横比較 ＆ 格上挑戦馬（ネブラディスク型）の柔軟査定】\n"
         "   3勝クラス勝ち上がり等の格上挑戦馬や4番人気以下の穴馬を扱う際、単なる過去の「クラス実績」での機械的C評価（切り）を厳禁とします。\n"
-        "   走破タイム換算・レースラップ構成・TI指数・対戦相手レベルを【縦横比較】し、今回のメンバー展開・舞台適性に適合して激走可能な潜在能力があると判断した場合は「格上覚醒バフ（+8点〜+12点）」で最低でも「B評価（注・穴馬）」または「A評価（ヒモ穴）」へ強制昇格させ、R列（注）へ「〇」を付与してください。\n"
+        "   走破タイム換算・レースラップ構成・TI指数・対戦相手レベルを【縦横比較】し、今回のメンバー展開・舞台適性に適合して激走可能な潜在能力があると判断した場合は「格上覚醒バフ（+8点〜+12点）」で最低でも「B評価（注・穴馬）」または「A評価（ヒモ穴）」へ強制昇格させ、R列（注）へ「〇」を付与してください。\n\n"
+        "5. 【本命（◎）連対率最大化・出走表縦横比較＆展開絶対フィルター規定（3着止まり・着外防止）】\n"
+        "   本システムでは「総合スコア単独1位の馬」が本命推奨馬（軸・◎）として自動選定されます。地力上位の差し馬が展開に泣いて3着に届かないケースや、バイアス逆行による着外を防ぐため、出走表の縦横比較から以下の3条件を厳格に適用してください：\n"
+        "   ・【逃げ馬のラップ質（縦比較）× 同型配置（横比較）による前残り判定】：出走表の過去馬柱（通過順・時計・ラップ）を縦比較し、『後続に脚を溜めさせず絶妙なペースで粘り込める逃げ・先行馬』が存在し、かつ今回の出走メンバー・枠順の横比較で無理に競り潰す同型が不在の場合、前残り展開濃厚と判定すること。この場合、絶対能力が最上位であっても中団〜後方から差す馬は『メンバー最速の上がりを出しても物理的に3着までしか届かないリスクが高い』と査定して最高でもA評価（ヒモ・相手筆頭）に留め、絶妙ペースを作れる逃げ馬または好位番手追走馬を総合スコア単独1位（本命◎・軸〇）に抜擢すること。\n"
+        "   ・【バイアス逆行馬の本命禁止】：どれほど地力・過去実績が抜けていても、推測した当日のトラックバイアス（例：イン前有利時の外枠・後方馬、外差し馬場時の内枠・先行馬）と逆行する馬は、総合スコアを強制減点して最高でも「A評価（87点以下・ヒモ止まり）」に抑え、絶対に総合スコア1位（本命◎）にしないこと。\n"
+        "   ・【枠順不利の厳格減点】：開幕週・内伸び馬場での外枠（7〜8枠）や、荒れ馬場・包まれリスクの高い最内枠に入った馬は【馬場点】【展開点】から明確に減点し、枠順・バイアス・展開の3拍子が揃った連対期待値No.1の馬を必ず「総合スコア単独1位（A+以上・軸〇）」に据えること。\n"
         "===================================================\n\n"
     )
     active_selected_rule = ana_instruction + active_selected_rule
@@ -5434,7 +5442,7 @@ elif selected_menu == "🗄 過去馬データベース（プール）":
                 "出馬表点", "血統点", "調教点", "近5走点", "展開点", "馬場点",
                 "軸", "ヒモ", "注", "切り", "メモ", "レース質展開予想", "推奨買い目",
                 "信頼度", "波乱度", "単勝人気", "確定オッズ", "タイム", "上り3F",
-                "勝因・敗因ショートメモ", "回顧メモ", "年"
+                "勝因・敗因ショートメモ", "個別ラップデータ", "回顧メモ", "年"
             ] if c in disp_db_df.columns
         ]
 
@@ -5537,73 +5545,299 @@ elif selected_menu == "🗄 過去馬データベース（プール）":
 
 
 # --------------------------------------------------
-# 📥 8. 過去CSVデータ取込 メニュー
+# 📥 8. 過去CSVデータ ＆ 翌日ラップPDF取込 メニュー
 # --------------------------------------------------
 
-elif selected_menu == "📥 過去CSVデータ取込":
-    st.subheader("📥 過去CSVデータの一括取り込み・同期")
-    st.write("保存・バックアップしてある過去のCSVファイル（一括DB用CSV、または単一レースCSV）をアップロードして、データベースへ一括インポート・同期保存します。")
+elif selected_menu == "📥 過去CSVデータ・各馬ラップPDF取込":
+    st.subheader("📥 過去CSVデータ ＆ 各馬ラップPDF取込")
 
-    uploaded_csv_files = st.file_uploader(
-        "📂 バックアップCSVファイルを選択（複数ファイル一括選択可能）",
-        type=["csv"],
-        accept_multiple_files=True,
-        key="backup_csv_uploader",
-    )
+    tab_csv, tab_lap = st.tabs([
+        "📦 過去CSVデータ一括取込",
+        "⏱️ 各馬ラップPDF取込（後付け紐付け）",
+    ])
 
-    if st.button("🚀 過去CSVデータをデータベースへ一括取り込み・同期", use_container_width=True, type="primary"):
-        if not uploaded_csv_files:
-            st.warning("⚠️ インポートするCSVファイルを1つ以上選択してください！")
-        else:
-            with st.spinner("📦 CSVデータを読み込み、データベースに自動クレンジング・割り振り保存中..."):
-                imported_dfs = []
-                failed_files = []
+    # ==================================================
+    # タブ1：従来の過去CSVデータ一括取込
+    # ==================================================
+    with tab_csv:
+        st.write("保存・バックアップしてある過去のCSVファイル（一括DB用CSV、または単一レースCSV）をアップロードして、データベースへ一括インポート・同期保存します。")
 
-                for csv_file in uploaded_csv_files:
-                    try:
-                        csv_file.seek(0)
+        uploaded_csv_files = st.file_uploader(
+            "📂 バックアップCSVファイルを選択（複数ファイル一括選択可能）",
+            type=["csv"],
+            accept_multiple_files=True,
+            key="backup_csv_uploader",
+        )
+
+        if st.button("🚀 過去CSVデータをデータベースへ一括取り込み・同期", use_container_width=True, type="primary"):
+            if not uploaded_csv_files:
+                st.warning("⚠️ インポートするCSVファイルを1つ以上選択してください！")
+            else:
+                with st.spinner("📦 CSVデータを読み込み、データベースに自動クレンジング・割り振り保存中..."):
+                    imported_dfs = []
+                    failed_files = []
+
+                    for csv_file in uploaded_csv_files:
                         try:
-                            df_temp = pd.read_csv(csv_file, dtype=str, encoding="utf-8-sig").fillna("")
-                        except Exception:
                             csv_file.seek(0)
-                            df_temp = pd.read_csv(csv_file, dtype=str, encoding="cp932").fillna("")
+                            try:
+                                df_temp = pd.read_csv(csv_file, dtype=str, encoding="utf-8-sig").fillna("")
+                            except Exception:
+                                csv_file.seek(0)
+                                df_temp = pd.read_csv(csv_file, dtype=str, encoding="cp932").fillna("")
 
-                        if not df_temp.empty and "レース名" in df_temp.columns:
-                            imported_dfs.append(df_temp)
-                        else:
-                            failed_files.append(csv_file.name)
-                    except Exception as e:
-                        failed_files.append(f"{csv_file.name} ({e})")
+                            if not df_temp.empty and "レース名" in df_temp.columns:
+                                imported_dfs.append(df_temp)
+                            else:
+                                failed_files.append(csv_file.name)
+                        except Exception as e:
+                            failed_files.append(f"{csv_file.name} ({e})")
 
-                if imported_dfs:
-                    try:
-                        combined_import_df = pd.concat(imported_dfs, ignore_index=True, sort=False)
-                        updated_db = save_to_db(combined_import_df)
+                    if imported_dfs:
+                        try:
+                            combined_import_df = pd.concat(imported_dfs, ignore_index=True, sort=False)
+                            updated_db = save_to_db(combined_import_df)
 
-                        imported_races = (
-                            combined_import_df["レース名"]
-                            .dropna()
-                            .astype(str)
-                            .str.strip()
-                            .unique()
-                            .tolist()
-                        )
-                        imported_races = [r for r in imported_races if r]
+                            imported_races = (
+                                combined_import_df["レース名"]
+                                .dropna()
+                                .astype(str)
+                                .str.strip()
+                                .unique()
+                                .tolist()
+                            )
+                            imported_races = [r for r in imported_races if r]
 
-                        st.success(
-                            f"🎉 CSVファイルのインポートが完了しました！ (合計 {len(imported_races)} レース分 / {len(combined_import_df)} 件の馬データ)"
-                        )
-
-                        st.markdown("#### 📋 取り込まれた対象レース一覧")
-                        for r_name in imported_races:
-                            st.write(f"・ `{r_name}`")
-
-                        if failed_files:
-                            st.warning(
-                                f"⚠️ 以下のファイルはフォーマット不備または空のためスキップされました: {', '.join(failed_files)}"
+                            st.success(
+                                f"🎉 CSVファイルのインポートが完了しました！ (合計 {len(imported_races)} レース分 / {len(combined_import_df)} 件の馬データ)"
                             )
 
+                            st.markdown("#### 📋 取り込まれた対象レース一覧")
+                            for r_name in imported_races:
+                                st.write(f"・ `{r_name}`")
+
+                            if failed_files:
+                                st.warning(
+                                    f"⚠️ 以下のファイルはフォーマット不備または空のためスキップされました: {', '.join(failed_files)}"
+                                )
+
+                        except Exception as e:
+                            st.error(f"❌ データベース統合処理中にエラーが発生しました: {e}")
+                    else:
+                        st.error("❌ 有効なCSVデータを取り込めませんでした。ファイルのフォーマットを確認してください。")
+
+    # ==================================================
+    # タブ2：JRA公式「各馬ラップタイムPDF」後付け取込
+    # ==================================================
+    with tab_lap:
+        st.write(
+            "翌日以降に公開されるJRA公式の**「各馬ラップタイムデータ／ポジションマップPDF」**をアップロードすると、日曜に作成した回顧レポートや評価を壊さず、該当レースの全頭へ**区間ラップ・最高速度・位置取り推移**を自動で後付け保存します（複数レース一括選択可）。"
+        )
+
+        lap_pdf_files = st.file_uploader(
+            "📂 JRA公式「各馬ラップタイムPDF」を選択（複数ファイル一括選択可能）",
+            type=["pdf"],
+            accept_multiple_files=True,
+            key="lap_pdf_uploader",
+        )
+
+        if st.button(
+            "🚀 各馬ラップPDFを解析してデータベースへ後付け保存",
+            use_container_width=True,
+            type="primary",
+            key="btn_import_lap_pdfs",
+        ):
+            active_key = load_api_key()
+            if not active_key:
+                st.error("⚠️ Gemini API Key が設定されていません。右上「⚙️ 設定 (☰)」で入力してください！")
+            elif not lap_pdf_files:
+                st.warning("⚠️ 取り込むラップPDFファイルを1つ以上選択してください！")
+            else:
+                with st.spinner("⏱️ 全頭の200m区間ラップ・最高速度・ポジション推移を解析し、データベースへ紐付け中..."):
+                    try:
+                        # 既存DBを読み込み
+                        if os.path.exists(DB_FILE):
+                            db_df = pd.read_csv(DB_FILE, dtype=str).fillna("")
+                            db_df = db_df.replace({"None": "", "none": "", "nan": "", "NaN": ""})
+                        else:
+                            db_df = pd.DataFrame()
+
+                        if not db_df.empty and "個別ラップデータ" not in db_df.columns:
+                            db_df["個別ラップデータ"] = ""
+
+                        def _norm_race_key(s):
+                            t = unicodedata.normalize("NFKC", str(s))
+                            t = (
+                                t.replace("ステークス", "S")
+                                .replace("カップ", "C")
+                                .replace("チャンピオンシップ", "CS")
+                                .replace("ジュベナイルフィリーズ", "JF")
+                                .replace("フューチュリティS", "FS")
+                                .replace("フューチュリティステークス", "FS")
+                            )
+                            t = re.sub(r"第\d+回", "", t)
+                            t = re.sub(r"[\(（\[【][^\)）\]】]*[\)）\]】]", "", t)
+                            t = re.sub(r"[_\s・\-]", "", t).lower()
+                            return t
+
+                        def _clean_h_num(v):
+                            try:
+                                return str(int(float(str(v).strip())))
+                            except Exception:
+                                return re.sub(r"\D", "", str(v))
+
+                        def _clean_h_name(v):
+                            return str(v).replace(" ", "").replace("\u3000", "").strip()
+
+                        client = genai.Client(api_key=active_key)
+                        updated_races_log = []
+                        created_races_log = []
+
+                        for pdf_f in lap_pdf_files:
+                            pdf_f.seek(0)
+                            pdf_bytes = pdf_f.read()
+                            pdf_txt = extract_text_from_pdf(io.BytesIO(pdf_bytes), page_option="全ページ")
+
+                            lap_prompt = f"""あなたは競馬データ解析の専門家です。
+添付されたJRA公式「各馬ラップタイムデータ（1ページ目）」および「各馬ポジションマップ（2ページ目）」から、レース情報と出走全頭のラップ・速度・位置取り推移を1頭も漏らさず抽出し、JSON形式のみで出力してください。
+
+【抽出テキスト補助】
+{pdf_txt}
+
+【出力JSONフォーマット】
+{{
+  "race_date": "開催日をYYYYMMDD形式で出力（例: 20261206）",
+  "race_name": "レース名（例: チャンピオンズカップ / 阪神ジュベナイルフィリーズ / ジャパンカップ）",
+  "grade": "グレード（G1 / G2 / G3 / OP 等）",
+  "horses": [
+    {{
+      "rank": "確定着順（数字のみ、例: 1）",
+      "horse_num": "馬番（数字のみ、例: 11）",
+      "horse_name": "馬名",
+      "time": "公式走破タイム（例: 1:50.0）",
+      "first_3f": "前半3ハロン（例: 36.2）",
+      "pass_1000m": "1000m通過（例: 1:01.3）",
+      "last_4f": "上がり4ハロン（例: 48.7）",
+      "last_3f": "公式上がり3ハロン（例: 35.8）",
+      "last_2f": "上がり2ハロン（例: 23.6）",
+      "max_speed_first": "前半最高速度の数値のみ（例: 66.6）",
+      "max_speed_last": "後半最高速度の数値のみ（例: 63.7）",
+      "section_laps": "200mごとの区間ラップをハイフン繋ぎ（例: 12.9-10.9-12.4-12.4-12.7-12.9-12.2-11.4-12.2）",
+      "position_summary": "2ページ目のポジションマップから読み取れる位置取り・タイム差推移の要約（例: 200m+0.3秒好位→1000m+0.3秒2番手→ゴール0.0秒差）"
+    }}
+  ]
+}}
+"""
+                            resp = client.models.generate_content(
+                                model=selected_model,
+                                contents=[
+                                    lap_prompt,
+                                    types.Part.from_bytes(data=pdf_bytes, mime_type="application/pdf"),
+                                ],
+                                config=types.GenerateContentConfig(
+                                    response_mime_type="application/json",
+                                    temperature=0.0,
+                                    seed=42,
+                                ),
+                            )
+                            raw_j = re.sub(r"^```[a-zA-Z]*\n?", "", resp.text.strip(), flags=re.MULTILINE)
+                            raw_j = re.sub(r"\n?```$", "", raw_j, flags=re.MULTILINE).strip()
+                            parsed = json.loads(raw_j)
+
+                            r_date = str(parsed.get("race_date") or "").strip()
+                            r_name = str(parsed.get("race_name") or "").strip()
+                            r_grade = str(parsed.get("grade") or detect_race_grade(r_name)).strip()
+                            horses_data = parsed.get("horses") or []
+
+                            # 馬ごとのサマリー辞書を作成
+                            lap_by_num = {}
+                            lap_by_name = {}
+                            for h in horses_data:
+                                h_num_c = _clean_h_num(h.get("horse_num", ""))
+                                h_name_c = _clean_h_name(h.get("horse_name", ""))
+                                lap_str = (
+                                    f"[公式ラップ] 走破:{h.get('time', '-')} | "
+                                    f"前半3F:{h.get('first_3f', '-')} / 1000m:{h.get('pass_1000m', '-')} / "
+                                    f"上り4F:{h.get('last_4f', '-')} / 上り3F:{h.get('last_3f', '-')} / 上り2F:{h.get('last_2f', '-')} | "
+                                    f"最高速度(前{h.get('max_speed_first', '-')}・後{h.get('max_speed_last', '-')}km/h) | "
+                                    f"区間:{h.get('section_laps', '-')} | "
+                                    f"位置推移:{h.get('position_summary', '-')}"
+                                )
+                                if h_num_c:
+                                    lap_by_num[h_num_c] = (lap_str, h)
+                                if h_name_c:
+                                    lap_by_name[h_name_c] = (lap_str, h)
+
+                            # DB内の既存レースとマッチング
+                            matched_db_race = None
+                            if not db_df.empty and "レース名" in db_df.columns:
+                                target_norm = _norm_race_key(r_name)
+                                existing_races = [str(x).strip() for x in db_df["レース名"].unique() if str(x).strip()]
+                                # 1) 日付＋レース名一致を最優先
+                                for er in existing_races:
+                                    if r_date and r_date in er and target_norm and target_norm in _norm_race_key(er):
+                                        matched_db_race = er
+                                        break
+                                # 2) レース名一致で検索（新しい順）
+                                if not matched_db_race and target_norm:
+                                    for er in reversed(existing_races):
+                                        if target_norm in _norm_race_key(er):
+                                            matched_db_race = er
+                                            break
+
+                            if matched_db_race:
+                                mask = db_df["レース名"].astype(str).str.strip() == matched_db_race
+                                hit_cnt = 0
+                                for idx in db_df.index[mask]:
+                                    d_num = _clean_h_num(db_df.at[idx, "馬番"]) if "馬番" in db_df.columns else ""
+                                    d_name = _clean_h_name(db_df.at[idx, "馬名"]) if "馬名" in db_df.columns else ""
+                                    found_tuple = lap_by_num.get(d_num) or lap_by_name.get(d_name)
+                                    if found_tuple:
+                                        db_df.at[idx, "個別ラップデータ"] = found_tuple[0]
+                                        hit_cnt += 1
+                                updated_races_log.append(f"`{matched_db_race}`（{hit_cnt}頭にラップ紐付け完了）")
+                            else:
+                                # DB未登録レースの場合は新規レコードとして追加
+                                new_r_title = f"{r_date or time.strftime('%Y%m%d')}_{r_name}_{r_grade}"
+                                new_rows = []
+                                for h in horses_data:
+                                    h_num_c = _clean_h_num(h.get("horse_num", ""))
+                                    h_name_c = _clean_h_name(h.get("horse_name", ""))
+                                    found_tuple = lap_by_num.get(h_num_c) or lap_by_name.get(h_name_c)
+                                    new_rows.append({
+                                        "確定着順": str(h.get("rank", "")).strip(),
+                                        "レース名": new_r_title,
+                                        "馬番": h_num_c,
+                                        "馬名": str(h.get("horse_name", "")).strip(),
+                                        "タイム": str(h.get("time", "")).strip(),
+                                        "上り3F": str(h.get("last_3f", "")).strip(),
+                                        "個別ラップデータ": found_tuple[0] if found_tuple else "",
+                                        "年": (r_date[:4] if len(r_date) >= 4 else time.strftime("%Y")),
+                                    })
+                                if new_rows:
+                                    db_df = pd.concat([db_df, pd.DataFrame(new_rows)], ignore_index=True, sort=False).fillna("")
+                                    created_races_log.append(f"`{new_r_title}`（{len(new_rows)}頭を新規登録）")
+
+                        # DB保存＆年度別同期＆GitHubバックアップ
+                        if not db_df.empty:
+                            db_df.to_csv(DB_FILE, index=False, encoding="utf-8-sig")
+                            sync_text_to_github(DB_FILE, db_df.to_csv(index=False), "Update individual lap data in umael_database.csv")
+                            if "年" in db_df.columns:
+                                for y_val, y_grp in db_df.groupby("年"):
+                                    y_str = str(y_val).strip()
+                                    if re.fullmatch(r"20\d{2}", y_str):
+                                        y_dir = os.path.join(DATA_DIR, y_str)
+                                        os.makedirs(y_dir, exist_ok=True)
+                                        y_grp.to_csv(os.path.join(y_dir, DB_FILE), index=False, encoding="utf-8-sig")
+
+                        if updated_races_log or created_races_log:
+                            st.success("🎉 各馬ラップPDFの解析＆データベース保存が完了しました！（既存の回顧・評価データはそのまま保持されています）")
+                            for msg in updated_races_log:
+                                st.write(f"✅ **既存レースへ後付け合体：** {msg}")
+                            for msg in created_races_log:
+                                st.write(f"🆕 **新規レースとして保存：** {msg}")
+                        else:
+                            st.warning("⚠️ 紐付け可能なデータが見つかりませんでした。")
+
                     except Exception as e:
-                        st.error(f"❌ データベース統合処理中にエラーが発生しました: {e}")
-                else:
-                    st.error("❌ 有効なCSVデータを取り込めませんでした。ファイルのフォーマットを確認してください。")
+                        st.error(f"❌ ラップPDFの解析・保存中にエラーが発生しました: {e}")
