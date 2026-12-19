@@ -873,6 +873,73 @@ def delete_draft(race_name):
         return True
     return False
 
+def list_draft_files(race_name):
+    """下書きフォルダ内の保存ファイル一覧（実ファイル名と表示名）を軽量に取得"""
+    import datetime
+
+    ensure_drafts_dir()
+    if not race_name or not race_name.strip():
+        return []
+
+    sanitized_name = re.sub(r'[\\/*?:"<>|]', "_", race_name.strip()).strip('_')
+    race_dir = os.path.join(DRAFTS_DIR, sanitized_name)
+    if not os.path.exists(race_dir):
+        return []
+
+    jst = datetime.timezone(datetime.timedelta(hours=9))
+    items = []
+    seq = 1
+    for fname in sorted(os.listdir(race_dir)):
+        fpath = os.path.join(race_dir, fname)
+        if fname == "urls.txt" or not os.path.isfile(fpath):
+            continue
+
+        dt_label = ""
+        if "___" in fname:
+            parts = fname.split("___", 3)
+            if len(parts) == 4 and parts[1].isdigit():
+                dt_label = datetime.datetime.fromtimestamp(int(parts[1]), tz=jst).strftime("%m/%d %H:%M")
+                original_fname = parts[3]
+            else:
+                original_fname = fname.split("___")[-1]
+        elif "_" in fname:
+            original_fname = fname.split("_", 2)[-1]
+        else:
+            original_fname = fname
+
+        display_label = f"[{seq}] {original_fname}（{dt_label}）" if dt_label else f"[{seq}] {original_fname}"
+
+        items.append({
+            "save_fname": fname,
+            "original_fname": original_fname,
+            "label": display_label,
+        })
+        seq += 1
+
+    return items
+
+def delete_draft_files(race_name, target_save_fnames):
+    """下書きフォルダ内の指定ファイルだけを個別削除（urls.txtは保護）"""
+    ensure_drafts_dir()
+    if not race_name or not race_name.strip() or not target_save_fnames:
+        return 0
+
+    sanitized_name = re.sub(r'[\\/*?:"<>|]', "_", race_name.strip()).strip('_')
+    race_dir = os.path.join(DRAFTS_DIR, sanitized_name)
+    if not os.path.exists(race_dir):
+        return 0
+
+    deleted_count = 0
+    for fname in target_save_fnames:
+        safe_fname = os.path.basename(fname)
+        if not safe_fname or safe_fname == "urls.txt":
+            continue
+        fpath = os.path.join(race_dir, safe_fname)
+        if os.path.isfile(fpath):
+            os.remove(fpath)
+            deleted_count += 1
+    return deleted_count
+
 
 def normalize_horse_num(val):
     if pd.isna(val):
@@ -3993,12 +4060,37 @@ if selected_menu == "📋 レース分析・予想":
                 "",
             ]:
                 st.write("📦 **選択中レースの蓄積状況**")
-                _, _, _, _, _, _, _, _, _, saved_fnames = load_draft_data(draft_race_name)
-                if saved_fnames:
-                    st.success(f"保存済みファイル: {len(saved_fnames)}件")
-                    with st.expander("保存中のファイル一覧"):
-                        for fn in saved_fnames:
-                            st.caption(f"・{fn}")
+                saved_items = list_draft_files(draft_race_name)
+                if saved_items:
+                    st.success(f"保存済みファイル: {len(saved_items)}件")
+                    with st.expander("保存中のファイル一覧・個別削除", expanded=True):
+                        for item in saved_items:
+                            st.caption(f"・{item['label']}")
+                        st.write("")
+
+                        label_to_save = {item["label"]: item["save_fname"] for item in saved_items}
+                        draft_del_ver = st.session_state.get("draft_del_ver", 0)
+                        selected_labels = st.multiselect(
+                            "削除するファイルを選択（複数選択OK）",
+                            options=list(label_to_save.keys()),
+                            placeholder="消したいファイルを選んでください",
+                            key=f"del_files_{draft_race_name}_{draft_del_ver}",
+                        )
+                        if st.button(
+                            "🗑️ 選択したファイルを削除",
+                            use_container_width=True,
+                            disabled=not selected_labels,
+                            key=f"btn_del_files_{draft_race_name}_{draft_del_ver}",
+                        ):
+                            target_fnames = [label_to_save[lbl] for lbl in selected_labels]
+                            del_cnt = delete_draft_files(draft_race_name, target_fnames)
+                            if del_cnt > 0:
+                                st.session_state["draft_del_ver"] = draft_del_ver + 1
+                                st.session_state["selected_draft_race"] = draft_race_name
+                                st.toast(f"🗑️ {del_cnt}件のファイルを下書きから削除しました！")
+                                st.rerun()
+                            else:
+                                st.warning("⚠️ 削除対象のファイルが見つかりませんでした。")
                 else:
                     st.caption("まだ保存されているファイルはありません。")
 
