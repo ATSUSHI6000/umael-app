@@ -1131,19 +1131,85 @@ def sanitize_dataframe_columns(df):
         return f"{label_prefix} {cleaned}" if cleaned else label_prefix
 
     if "レース名" in df.columns:
+        def _norm_hnum_local(val):
+            if pd.isna(val):
+                return ""
+            s = unicodedata.normalize("NFKC", str(val)).strip()
+            if not s or s.lower() in {"none", "nan"}:
+                return ""
+            try:
+                return str(int(float(s)))
+            except Exception:
+                m = re.search(r"\d+", s)
+                return str(int(m.group(0))) if m else ""
+
+        def _extract_jiku_num_from_tickets(ticket_text, valid_hnums):
+            if not ticket_text or not valid_hnums:
+                return ""
+            t_norm = unicodedata.normalize("NFKC", str(ticket_text))
+            t_norm = re.sub(r"<[^>]+>", " ", t_norm).replace("*", "")
+            patterns = [
+                r"【[^】]*(?:軸1頭|1頭軸|1着固定|頭固定)[^】]*】[\s:：]*(\d{1,2})(?!\d|\s*[頭点円連着])",
+                r"【[^】]*フォーメーション[^】]*】[\s:：]*(\d{1,2})\s*[ー\-－–—→⇒]",
+                r"【\s*単勝[^】]*】[\s:：]*(\d{1,2})(?!\d|\s*[頭点円連着])",
+                r"(?:軸1頭|1頭軸|1着固定)[^\d\n]{0,15}(\d{1,2})(?!\d|\s*[頭点円連着])",
+                r"単勝[^\d\n]{0,10}(\d{1,2})(?!\d|\s*[頭点円連着])",
+            ]
+            for pat in patterns:
+                for m in re.finditer(pat, t_norm):
+                    cand = str(int(m.group(1)))
+                    if cand in valid_hnums:
+                        return cand
+            return ""
+
         processed_groups = []
         for r_name, group in df.groupby("レース名", sort=False):
+            group = group.copy()
             if "総合スコア" in group.columns:
                 group["_sort_num"] = pd.to_numeric(group["総合スコア"], errors="coerce").fillna(0)
                 group = group.sort_values(by="_sort_num", ascending=False).drop(columns=["_sort_num"])
+
+            valid_hnums = set()
+            if "馬番" in group.columns:
+                valid_hnums = {
+                    _norm_hnum_local(v)
+                    for v in group["馬番"].tolist()
+                    if _norm_hnum_local(v) != ""
+                }
+
+            ticket_text = ""
+            if "推奨買い目" in group.columns:
+                t_series = group["推奨買い目"].dropna().astype(str).str.strip()
+                t_non_empty = t_series[~t_series.isin(["", "nan", "None"])]
+                if not t_non_empty.empty:
+                    ticket_text = t_non_empty.iloc[0]
+
+            target_jiku_num = _extract_jiku_num_from_tickets(ticket_text, valid_hnums)
+
+            # 推奨買い目から単一軸が特定できない場合は、既存の単一「軸」マークを優先保持
+            if not target_jiku_num and "軸" in group.columns and "馬番" in group.columns:
+                existing_jiku_nums = [
+                    _norm_hnum_local(r.get("馬番", ""))
+                    for _, r in group.iterrows()
+                    if str(r.get("軸", "")).strip() in {"〇", "○", "◎"}
+                ]
+                existing_jiku_nums = [n for n in existing_jiku_nums if n in valid_hnums]
+                if len(set(existing_jiku_nums)) == 1:
+                    target_jiku_num = existing_jiku_nums[0]
 
             has_assigned_jiku = False
             g_rows = []
             for idx, (_, row) in enumerate(group.iterrows()):
                 r_dict = row.to_dict()
                 c_eval = str(r_dict.get("評価", "")).strip().upper()
+                row_hnum = _norm_hnum_local(r_dict.get("馬番", "")) if "馬番" in group.columns else ""
 
-                if not has_assigned_jiku and idx == 0 and c_eval in ["S", "S+", "A+"]:
+                if target_jiku_num:
+                    is_jiku_row = (not has_assigned_jiku) and (row_hnum == target_jiku_num)
+                else:
+                    is_jiku_row = (not has_assigned_jiku) and (idx == 0) and (c_eval in ["S", "S+", "A+"])
+
+                if is_jiku_row:
                     r_dict["軸"] = "〇"
                     r_dict["ヒモ"] = ""
                     r_dict["注"] = ""
