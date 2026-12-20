@@ -3147,6 +3147,31 @@ def render_race_evaluation_view(df, is_viewer_mode=False, show_chat=True, view_m
     strict_cols = [c for c in target_order if c in df.columns]
     view_df = df[strict_cols].copy().fillna("").replace({"None": "", "none": "", "nan": "", "NaN": ""})
 
+    honmei_horse = view_df.iloc[0] if not view_df.empty:
+        view_df = view_df.copy()
+        view_df["_v_jiku"] = (
+            view_df["軸"].astype(str).str.strip().isin({"〇", "○", "◎"}).astype(int)
+            if "軸" in view_df.columns
+            else 0
+        )
+        view_df["_v_score"] = (
+            pd.to_numeric(
+                view_df["総合スコア"].astype(str).str.replace("点", "").str.strip(),
+                errors="coerce",
+            ).fillna(0)
+            if "総合スコア" in view_df.columns
+            else 0
+        )
+        view_df = (
+            view_df.sort_values(
+                by=["_v_jiku", "_v_score"],
+                ascending=[False, False],
+                kind="mergesort",
+            )
+            .drop(columns=["_v_jiku", "_v_score"])
+            .reset_index(drop=True)
+        )
+
     honmei_horse = view_df.iloc[0] if not view_df.empty else None
     h_score = safe_int(honmei_horse.get("総合スコア", 0)) if honmei_horse is not None else 0
 
@@ -3163,12 +3188,19 @@ def render_race_evaluation_view(df, is_viewer_mode=False, show_chat=True, view_m
     if "波乱度" in df.columns and str(df["波乱度"].iloc[0]).strip():
         risk_level = str(df["波乱度"].iloc[0])
     else:
-        top5_diff = (
-            (
-                safe_int(view_df.iloc[0]["総合スコア"])
-                - safe_int(view_df.iloc[4]["総合スコア"])
+        _scores_desc = (
+            pd.to_numeric(
+                view_df["総合スコア"].astype(str).str.replace("点", "").str.strip(),
+                errors="coerce",
             )
-            if len(view_df) >= 5
+            .fillna(0)
+            .sort_values(ascending=False)
+            if (not view_df.empty and "総合スコア" in view_df.columns)
+            else pd.Series([], dtype=float)
+        )
+        top5_diff = (
+            (int(_scores_desc.iloc[0]) - int(_scores_desc.iloc[4]))
+            if len(_scores_desc) >= 5
             else 0
         )
         if top5_diff >= 10:
