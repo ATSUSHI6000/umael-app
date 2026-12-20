@@ -1234,7 +1234,11 @@ def sanitize_dataframe_columns(df):
                         r_dict["切り"] = "〇"
                         r_dict["メモ"] = _sync_memo_prefix(r_dict.get("メモ", ""), "【切り】")
                 g_rows.append(r_dict)
-            processed_groups.append(pd.DataFrame(g_rows))
+            g_df = pd.DataFrame(g_rows)
+            g_df["_jiku_sort"] = g_df["軸"].astype(str).str.strip().isin({"〇", "○", "◎"}).astype(int)
+            g_df["_score_sort"] = pd.to_numeric(g_df["総合スコア"], errors="coerce").fillna(0)
+            g_df = g_df.sort_values(by=["_jiku_sort", "_score_sort"], ascending=[False, False], kind="mergesort").drop(columns=["_jiku_sort", "_score_sort"]).reset_index(drop=True)
+            processed_groups.append(g_df)
 
         if processed_groups:
             df = pd.concat(processed_groups, ignore_index=True)
@@ -5444,11 +5448,12 @@ elif selected_menu == "📊 評価データ一覧（プール）":
             matched_df = db_df[db_df["レース名"].astype(str) == str(selected_eval_race)].copy()
             if not matched_df.empty:
                 if "総合スコア" in matched_df.columns:
-                    matched_df["_sort_score"] = pd.to_numeric(
-                        matched_df["総合スコア"].astype(str).str.replace("点", "").str.strip(),
-                        errors="coerce"
-                    ).fillna(0).astype(int)
-                    matched_df = matched_df.sort_values(by="_sort_score", ascending=False).drop(columns=["_sort_score"]).reset_index(drop=True)
+        matched_df["_sort_jiku"] = matched_df["軸"].astype(str).str.strip().isin({"〇", "○", "◎"}).astype(int) if "軸" in matched_df.columns else 0
+        matched_df["_sort_score"] = pd.to_numeric(
+            matched_df["総合スコア"].astype(str).str.replace("点", "").str.strip(),
+            errors="coerce"
+        ).fillna(0).astype(int)
+        matched_df = matched_df.sort_values(by=["_sort_jiku", "_sort_score"], ascending=[False, False], kind="mergesort").drop(columns=["_sort_jiku", "_sort_score"]).reset_index(drop=True)
                 
                 render_race_evaluation_view(matched_df, is_viewer_mode=False, show_chat=True)
             else:
