@@ -1198,6 +1198,18 @@ def sanitize_dataframe_columns(df):
 def migrate_and_clean_all_dbs():
     candidates = []
 
+    def _norm_hnum_safe(val):
+        if pd.isna(val):
+            return ""
+        s = unicodedata.normalize("NFKC", str(val)).strip()
+        if not s or s.lower() in {"none", "nan"}:
+            return ""
+        try:
+            return str(int(float(s)))
+        except Exception:
+            m = re.search(r"\d+", s)
+            return str(int(m.group(0))) if m else s
+
     if os.path.isdir(DATA_DIR):
         for entry in sorted(os.listdir(DATA_DIR)):
             y_dir = os.path.join(DATA_DIR, entry)
@@ -1236,15 +1248,43 @@ def migrate_and_clean_all_dbs():
         if "レース名" in combined.columns:
             combined["レース名"] = combined["レース名"].astype(str).str.strip()
             combined = combined[combined["レース名"] != ""].copy()
-        if "レース名" in combined.columns and "馬番" in combined.columns:
-            combined = combined.drop_duplicates(subset=["レース名", "馬番"], keep="last").reset_index(drop=True)
-        combined = sanitize_dataframe_columns(combined)
-        combined.to_csv(DB_FILE, index=False, encoding="utf-8-sig")
 
+        # 馬番・馬名の表記揺れ（"1" vs "1.0" / "01" / 空白など）を吸収してから最新行(keep="last")を残す
+        if "馬番" in combined.columns:
+            combined["馬番"] = combined["馬番"].apply(_norm_hnum_safe)
+        if "馬名" in combined.columns:
+            combined["馬名"] = combined["馬名"].astype(str).str.strip()
+
+        combined["_row_order"] = range(len(combined))
+        if "レース名" in combined.columns and "馬番" in combined.columns:
+            has_num = combined["馬番"] != ""
+            with_num = combined[has_num].drop_duplicates(subset=["レース名", "馬番"], keep="last")
+            without_num = combined[~has_num]
+            combined = pd.concat([with_num, without_num], ignore_index=False).sort_values("_row_order", kind="mergesort")
+
+        if "レース名" in combined.columns and "馬名" in combined.columns:
+            has_name = combined["馬名"] != ""
+            with_name = combined[has_name].drop_duplicates(subset=["レース名", "馬名"], keep="last")
+            without_name = combined[~has_name]
+            combined = pd.concat([with_name, without_name], ignore_index=False).sort_values("_row_order", kind="mergesort")
+
+        combined = combined.drop(columns=["_row_order"]).reset_index(drop=True)
+        combined = sanitize_dataframe_columns(combined)
+
+        # 年列の補完（空欄ならレース名から抽出、それでも取れなければ現在年）
+        fallback_year = (
+            combined["レース名"].apply(extract_year_from_race_name)
+            if "レース名" in combined.columns
+            else pd.Series([time.strftime("%Y")] * len(combined), index=combined.index)
+        )
         if "年" not in combined.columns:
-            combined["年"] = combined["レース名"].apply(extract_year_from_race_name) if "レース名" in combined.columns else time.strftime("%Y")
-        combined["年"] = combined["年"].astype(str).str.extract(r"(20\d{2})", expand=False).fillna(time.strftime("%Y"))
+            combined["年"] = fallback_year
+        else:
+            extracted_year = combined["年"].astype(str).str.extract(r"(20\d{2})", expand=False)
+            combined["年"] = extracted_year.fillna(fallback_year).fillna(time.strftime("%Y"))
         combined = combined[[col for col in combined.columns if col != "年"] + ["年"]]
+
+        combined.to_csv(DB_FILE, index=False, encoding="utf-8-sig")
 
         known_years = set()
         if os.path.isdir(DATA_DIR):
@@ -1266,8 +1306,8 @@ def migrate_and_clean_all_dbs():
             else:
                 year_df = year_df[[col for col in year_df.columns if col != "年"] + ["年"]]
                 year_df.to_csv(year_db_path, index=False, encoding="utf-8-sig")
-    except Exception:
-        pass
+    except Exception as e:
+        print(f"migrate_and_clean_all_dbs error: {e}")
 
 
 # ==================================================
@@ -1392,6 +1432,8 @@ def load_db(selected_year=None):
         try:
             m_df = pd.read_csv(DB_FILE, dtype=str).fillna("")
             if not m_df.empty:
+                m_df = sanitize_dataframe_columns(m_df)
+                m_df["_src_priority"] = 1  # ルート直下のマスターDBを常に最優先
                 all_dfs.append(m_df)
         except Exception:
             pass
@@ -1405,6 +1447,8 @@ def load_db(selected_year=None):
                     try:
                         sub_df = pd.read_csv(y_file, dtype=str).fillna("")
                         if not sub_df.empty:
+                            sub_df = sanitize_dataframe_columns(sub_df)
+                            sub_df["_src_priority"] = 0  # 年度別ミラーは低優先度
                             all_dfs.append(sub_df)
                     except Exception:
                         pass
@@ -1412,6 +1456,8 @@ def load_db(selected_year=None):
     if not all_dfs:
         sheet_df = load_db_from_sheet()
         if not sheet_df.empty:
+            sheet_df = sanitize_dataframe_columns(sheet_df)
+            sheet_df["_src_priority"] = 0
             all_dfs.append(sheet_df)
 
     if not all_dfs:
@@ -1425,12 +1471,27 @@ def load_db(selected_year=None):
         combined = combined[combined["レース名"] != ""]
 
     if "馬名" in combined.columns and "レース名" in combined.columns:
+        combined["馬名"] = combined["馬名"].astype(str).str.strip()
         rank_col = "確定着順" if "確定着順" in combined.columns else ("着順" if "着順" in combined.columns else None)
         if rank_col:
             combined["has_rank"] = combined[rank_col].apply(lambda x: 1 if str(x).strip() != "" else 0)
-            combined = combined.sort_values("has_rank", ascending=False).drop_duplicates(subset=["レース名", "馬名"]).drop(columns=["has_rank"])
+            combined = (
+                combined.sort_values(
+                    by=["has_rank", "_src_priority"],
+                    ascending=[False, False],
+                    kind="mergesort",
+                )
+                .drop_duplicates(subset=["レース名", "馬名"], keep="first")
+                .drop(columns=["has_rank"])
+            )
         else:
-            combined = combined.drop_duplicates(subset=["レース名", "馬名"], keep="last")
+            combined = (
+                combined.sort_values(by=["_src_priority"], ascending=[False], kind="mergesort")
+                .drop_duplicates(subset=["レース名", "馬名"], keep="first")
+            )
+
+    if "_src_priority" in combined.columns:
+        combined = combined.drop(columns=["_src_priority"])
 
     combined = sanitize_dataframe_columns(combined)
 
@@ -1656,6 +1717,43 @@ def save_to_db(new_df):
         combined_root = combined_root.drop_duplicates(subset=["レース名", "馬番"], keep="last").reset_index(drop=True)
     
     combined_root.to_csv(DB_FILE, index=False, encoding="utf-8-sig")
+
+    # 📁 年度別ファイル（data/{年}/umael_database.csv）も完全同期（再評価後に初回評価へ戻るのを防止）
+    if "レース名" in combined_root.columns:
+        _year_series = (
+            combined_root["年"].astype(str).str.strip()
+            if "年" in combined_root.columns
+            else pd.Series([""] * len(combined_root), index=combined_root.index)
+        )
+        _fallback_years = combined_root["レース名"].apply(extract_year_from_race_name).astype(str).str.strip()
+        _effective_years = _year_series.where(_year_series.str.fullmatch(r"20\d{2}"), _fallback_years)
+
+        _target_mask = combined_root["レース名"].astype(str).str.strip().isin(save_races)
+        _affected_years = sorted({y for y in _effective_years[_target_mask].tolist() if re.fullmatch(r"20\d{2}", str(y))})
+
+        for _y in _affected_years:
+            _y_dir = os.path.join(DATA_DIR, _y)
+            os.makedirs(_y_dir, exist_ok=True)
+            _y_db_path = os.path.join(_y_dir, DB_FILE)
+            _y_df = combined_root[_effective_years == _y].copy()
+            if os.path.exists(_y_db_path):
+                try:
+                    _existing_y_df = pd.read_csv(_y_db_path, dtype=str).fillna("")
+                    _existing_y_df = sanitize_dataframe_columns(_existing_y_df) if not _existing_y_df.empty else _existing_y_df
+                    if not _existing_y_df.empty and "レース名" in _existing_y_df.columns:
+                        _existing_y_races = _existing_y_df["レース名"].astype(str).str.strip()
+                        _current_y_races = _y_df["レース名"].astype(str).str.strip()
+                        _keep_only_y = _existing_y_df[
+                            ~_existing_y_races.isin(save_races) & ~_existing_y_races.isin(_current_y_races)
+                        ]
+                        if not _keep_only_y.empty:
+                            _y_df = pd.concat([_keep_only_y, _y_df], ignore_index=True, sort=False)
+                except Exception:
+                    pass
+            if "年" in _y_df.columns:
+                _y_df = _y_df[[c for c in _y_df.columns if c != "年"] + ["年"]]
+            _y_df.to_csv(_y_db_path, index=False, encoding="utf-8-sig")
+
     sync_text_to_github(DB_FILE, combined_root.to_csv(index=False), "Update umael_database.csv via Umael-Pro")
 
     return load_db(selected_year="全期間")
@@ -2511,7 +2609,7 @@ def render_re_evaluation_section(current_df, active_rules, selected_model, rule_
                             if not updated_df.empty:
                                 # 「レース解析」での新規保存を防ぎ、元のレース名・基本情報を引き継いで上書き更新
                                 updated_df["レース名"] = race_name_val
-                                for meta_col in ["日付", "開催日", "開催", "R", "グレード", "距離", "コース"]:
+                                for meta_col in ["年", "日付", "開催日", "開催", "R", "グレード", "距離", "コース"]:
                                     if meta_col in current_df.columns and (
                                         meta_col not in updated_df.columns
                                         or str(updated_df[meta_col].iloc[0]).strip() in ["", "None", "nan"]
