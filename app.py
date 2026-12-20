@@ -3147,7 +3147,7 @@ def render_race_evaluation_view(df, is_viewer_mode=False, show_chat=True, view_m
     strict_cols = [c for c in target_order if c in df.columns]
     view_df = df[strict_cols].copy().fillna("").replace({"None": "", "none": "", "nan": "", "NaN": ""})
 
-    honmei_horse = view_df.iloc[0] if not view_df.empty:
+    if not view_df.empty:
         view_df = view_df.copy()
         view_df["_v_jiku"] = (
             view_df["軸"].astype(str).str.strip().isin({"〇", "○", "◎"}).astype(int)
