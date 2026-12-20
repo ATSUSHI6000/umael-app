@@ -5448,13 +5448,13 @@ elif selected_menu == "📊 評価データ一覧（プール）":
             matched_df = db_df[db_df["レース名"].astype(str) == str(selected_eval_race)].copy()
             if not matched_df.empty:
                 if "総合スコア" in matched_df.columns:
-        matched_df["_sort_jiku"] = matched_df["軸"].astype(str).str.strip().isin({"〇", "○", "◎"}).astype(int) if "軸" in matched_df.columns else 0
-        matched_df["_sort_score"] = pd.to_numeric(
-            matched_df["総合スコア"].astype(str).str.replace("点", "").str.strip(),
-            errors="coerce"
-        ).fillna(0).astype(int)
-        matched_df = matched_df.sort_values(by=["_sort_jiku", "_sort_score"], ascending=[False, False], kind="mergesort").drop(columns=["_sort_jiku", "_sort_score"]).reset_index(drop=True)
-                
+                    matched_df["_sort_jiku"] = matched_df["軸"].astype(str).str.strip().isin({"〇", "○", "◎"}).astype(int) if "軸" in matched_df.columns else 0
+                    matched_df["_sort_score"] = pd.to_numeric(
+                        matched_df["総合スコア"].astype(str).str.replace("点", "").str.strip(),
+                        errors="coerce"
+                    ).fillna(0).astype(int)
+                    matched_df = matched_df.sort_values(by=["_sort_jiku", "_sort_score"], ascending=[False, False], kind="mergesort").drop(columns=["_sort_jiku", "_sort_score"]).reset_index(drop=True)
+
                 render_race_evaluation_view(matched_df, is_viewer_mode=False, show_chat=True)
             else:
                 st.error(f"⚠️ 選択されたレース「{selected_eval_race}」のデータが見つかりませんでした。")
