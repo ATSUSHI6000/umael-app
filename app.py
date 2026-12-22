@@ -5909,6 +5909,26 @@ elif selected_menu == "📥 過去CSVデータ・各馬ラップPDF取込":
             "翌日以降に公開されるJRA公式の**「各馬ラップタイムデータ／ポジションマップPDF」**をアップロードすると、日曜に作成した回顧レポートや評価を壊さず、該当レースの全頭へ**区間ラップ・最高速度・位置取り推移**を自動で後付け保存します（複数レース一括選択可）。"
         )
 
+        # 既存DB内のレース一覧を取得（手動紐付けオプション用）
+        _lap_existing_races = []
+        if os.path.exists(DB_FILE):
+            try:
+                _tmp_lap_db = pd.read_csv(DB_FILE, dtype=str).fillna("")
+                if not _tmp_lap_db.empty and "レース名" in _tmp_lap_db.columns:
+                    _lap_existing_races = sorted(
+                        {str(x).strip() for x in _tmp_lap_db["レース名"].tolist() if str(x).strip()},
+                        reverse=True,
+                    )
+            except Exception:
+                pass
+
+        manual_target_race = st.selectbox(
+            "🎯 紐付け先レース（基本は自動判定／1ファイルのみ取込時に手動指定も可）",
+            ["自動判定（推奨）"] + _lap_existing_races,
+            index=0,
+            key="lap_pdf_manual_target",
+        )
+
         lap_pdf_files = st.file_uploader(
             "📂 JRA公式「各馬ラップタイムPDF」を選択（複数ファイル一括選択可能）",
             type=["pdf"],
@@ -5940,19 +5960,41 @@ elif selected_menu == "📥 過去CSVデータ・各馬ラップPDF取込":
                         if not db_df.empty and "個別ラップデータ" not in db_df.columns:
                             db_df["個別ラップデータ"] = ""
 
+                        def _fix_race_name_typos(s):
+                            t = unicodedata.normalize("NFKC", str(s or "")).strip()
+                            t = t.replace("ステックス", "ステークス").replace("スティークス", "ステークス")
+                            t = t.replace("フューチュリティー", "フューチュリティ")
+                            t = t.replace("ヂュベナイル", "ジュベナイル")
+                            t = re.sub(r"ステ[ー―‐‑–—\-ッ]?クス", "ステークス", t)
+                            return t
+
                         def _norm_race_key(s):
-                            t = unicodedata.normalize("NFKC", str(s))
-                            t = (
-                                t.replace("ステークス", "S")
-                                .replace("カップ", "C")
-                                .replace("チャンピオンシップ", "CS")
-                                .replace("ジュベナイルフィリーズ", "JF")
-                                .replace("フューチュリティS", "FS")
-                                .replace("フューチュリティステークス", "FS")
-                            )
+                            t = _fix_race_name_typos(s)
+                            t = re.sub(r"20\d{2}[/\-年]?\d{1,2}[/\-月]?\d{1,2}日?[_\s\-]*", "", t)
                             t = re.sub(r"第\d+回", "", t)
+                            # (春)(秋)は区別を残し、それ以外の括弧内は除去
+                            t = re.sub(r"[\(（\[【]\s*(春|秋)\s*[\)）\]】]", r"\1", t)
                             t = re.sub(r"[\(（\[【][^\)）\]】]*[\)）\]】]", "", t)
-                            t = re.sub(r"[_\s・\-]", "", t).lower()
+                            t = re.sub(
+                                r"(?:^|[_\s])(?:G(?:[123]|III|II|I)|Jpn(?:[123]|III|II|I)|OP|L)(?:$|[_\s])",
+                                "",
+                                t,
+                                flags=re.IGNORECASE,
+                            )
+                            t = (
+                                t.replace("フューチュリティステークス", "FS")
+                                .replace("フューチュリティS", "FS")
+                                .replace("フューチュリティ", "FS")
+                                .replace("ジュベナイルフィリーズ", "JF")
+                                .replace("ジュヴェナイルフィリーズ", "JF")
+                                .replace("チャンピオンシップ", "CS")
+                                .replace("ステークス", "S")
+                                .replace("カップ", "C")
+                                .replace("トロフィー", "T")
+                                .replace("ハンデキャップ", "H")
+                                .replace("ヴィクトリアM", "ヴィクトリアマイル")
+                            )
+                            t = re.sub(r"[_\s・\-ー―‐‑–—ッ]", "", t).lower()
                             return t
 
                         def _clean_h_num(v):
@@ -5976,13 +6018,15 @@ elif selected_menu == "📥 過去CSVデータ・各馬ラップPDF取込":
                             lap_prompt = f"""あなたは競馬データ解析の専門家です。
 添付されたJRA公式「各馬ラップタイムデータ（1ページ目）」および「各馬ポジションマップ（2ページ目）」から、レース情報と出走全頭のラップ・速度・位置取り推移を1頭も漏らさず抽出し、JSON形式のみで出力してください。
 
+※重要：下の抽出テキスト補助はPDFフォント等の都合で長音「ー」抜け・文字化け（例：「ステークス」→「ステックス」等）を含むことがあります。レース名・馬名・開催日・数値は必ず添付PDF原本の見た目を最優先で確認し、正確なJRA公式表記で出力してください。
+
 【抽出テキスト補助】
 {pdf_txt}
 
 【出力JSONフォーマット】
 {{
-  "race_date": "開催日をYYYYMMDD形式で出力（例: 20261206）",
-  "race_name": "レース名（例: チャンピオンズカップ / 阪神ジュベナイルフィリーズ / ジャパンカップ）",
+  "race_date": "開催日をYYYYMMDDの数字8桁のみで出力（例: 20261206）",
+  "race_name": "正確なJRA公式レース名（例: チャンピオンズカップ / 阪神ジュベナイルフィリーズ / 朝日杯フューチュリティステークス）",
   "grade": "グレード（G1 / G2 / G3 / OP 等）",
   "horses": [
     {{
@@ -6019,8 +6063,9 @@ elif selected_menu == "📥 過去CSVデータ・各馬ラップPDF取込":
                             raw_j = re.sub(r"\n?```$", "", raw_j, flags=re.MULTILINE).strip()
                             parsed = json.loads(raw_j)
 
-                            r_date = str(parsed.get("race_date") or "").strip()
-                            r_name = str(parsed.get("race_name") or "").strip()
+                            r_date_digits = re.sub(r"\D", "", str(parsed.get("race_date") or ""))
+                            r_date = r_date_digits[:8] if len(r_date_digits) >= 8 else ""
+                            r_name = _fix_race_name_typos(parsed.get("race_name") or "")
                             r_grade = str(parsed.get("grade") or detect_race_grade(r_name)).strip()
                             horses_data = parsed.get("horses") or []
 
@@ -6044,20 +6089,100 @@ elif selected_menu == "📥 過去CSVデータ・各馬ラップPDF取込":
                                     lap_by_name[h_name_c] = (lap_str, h)
 
                             # DB内の既存レースとマッチング
+                            # 優先順：0) 手動指定 → 1) 日付+レース名 → 2) 同日+馬名3頭以上一致 → 3) 同年+レース名 → 4) 同年+馬名大半一致
                             matched_db_race = None
                             if not db_df.empty and "レース名" in db_df.columns:
-                                target_norm = _norm_race_key(r_name)
                                 existing_races = [str(x).strip() for x in db_df["レース名"].unique() if str(x).strip()]
-                                # 1) 日付＋レース名一致を最優先
-                                for er in existing_races:
-                                    if r_date and r_date in er and target_norm and target_norm in _norm_race_key(er):
-                                        matched_db_race = er
-                                        break
-                                # 2) レース名一致で検索（新しい順）
-                                if not matched_db_race and target_norm:
-                                    for er in reversed(existing_races):
-                                        if target_norm in _norm_race_key(er):
-                                            matched_db_race = er
+
+                                if (
+                                    len(lap_pdf_files) == 1
+                                    and manual_target_race != "自動判定（推奨）"
+                                    and manual_target_race in existing_races
+                                ):
+                                    matched_db_race = manual_target_race
+                                else:
+                                    target_norm = _norm_race_key(r_name)
+                                    pdf_h_names = {
+                                        _clean_h_name(h.get("horse_name", ""))
+                                        for h in horses_data
+                                        if _clean_h_name(h.get("horse_name", ""))
+                                    }
+                                    r_year = r_date[:4] if len(r_date) >= 4 else ""
+
+                                    cands = []
+                                    for er in existing_races:
+                                        er_rows = db_df[db_df["レース名"].astype(str).str.strip() == er]
+                                        has_eval = 0
+                                        if "総合スコア" in er_rows.columns:
+                                            has_eval = int(
+                                                pd.to_numeric(
+                                                    er_rows["総合スコア"].astype(str).str.replace("点", "").str.strip(),
+                                                    errors="coerce",
+                                                )
+                                                .fillna(0)
+                                                .gt(0)
+                                                .any()
+                                            )
+                                        er_h_names = (
+                                            {
+                                                _clean_h_name(x)
+                                                for x in er_rows["馬名"].tolist()
+                                                if _clean_h_name(x)
+                                            }
+                                            if "馬名" in er_rows.columns
+                                            else set()
+                                        )
+                                        overlap = len(pdf_h_names & er_h_names)
+
+                                        er_year = ""
+                                        if "年" in er_rows.columns:
+                                            ys = [str(y).strip() for y in er_rows["年"].tolist() if re.fullmatch(r"20\d{2}", str(y).strip())]
+                                            if ys:
+                                                er_year = ys[0]
+                                        if not er_year:
+                                            er_year = extract_year_from_race_name(er)
+
+                                        date_ok = bool(r_date and r_date in re.sub(r"\D", "", er))
+                                        if not date_ok and r_date:
+                                            for dcol in ["日付", "開催日"]:
+                                                if dcol in er_rows.columns:
+                                                    if er_rows[dcol].astype(str).apply(lambda x: r_date in re.sub(r"\D", "", x)).any():
+                                                        date_ok = True
+                                                        break
+
+                                        er_norm = _norm_race_key(er)
+                                        exact_name = bool(target_norm and er_norm and target_norm == er_norm)
+                                        name_ok = bool(
+                                            len(target_norm) >= 2
+                                            and len(er_norm) >= 2
+                                            and (exact_name or target_norm in er_norm or er_norm in target_norm)
+                                        )
+                                        year_ok = (not r_year) or (er_year == r_year)
+
+                                        cands.append({
+                                            "name": er,
+                                            "has_eval": has_eval,
+                                            "exact_name": exact_name,
+                                            "overlap": overlap,
+                                            "date_ok": date_ok,
+                                            "name_ok": name_ok,
+                                            "year_ok": year_ok,
+                                        })
+
+                                    min_major = max(8, int(len(pdf_h_names) * 0.7)) if pdf_h_names else 999
+                                    for tier in (
+                                        [c for c in cands if c["date_ok"] and c["name_ok"]],
+                                        [c for c in cands if c["date_ok"] and c["overlap"] >= 3],
+                                        [c for c in cands if c["year_ok"] and c["name_ok"]],
+                                        [c for c in cands if c["year_ok"] and c["overlap"] >= min_major],
+                                    ):
+                                        if tier:
+                                            best = sorted(
+                                                tier,
+                                                key=lambda c: (c["has_eval"], c["exact_name"], c["overlap"], c["name"]),
+                                                reverse=True,
+                                            )[0]
+                                            matched_db_race = best["name"]
                                             break
 
                             if matched_db_race:
@@ -6069,6 +6194,12 @@ elif selected_menu == "📥 過去CSVデータ・各馬ラップPDF取込":
                                     found_tuple = lap_by_num.get(d_num) or lap_by_name.get(d_name)
                                     if found_tuple:
                                         db_df.at[idx, "個別ラップデータ"] = found_tuple[0]
+                                        for _col, _h_key in [("確定着順", "rank"), ("タイム", "time"), ("上り3F", "last_3f")]:
+                                            if _col not in db_df.columns:
+                                                db_df[_col] = ""
+                                            _new_v = str(found_tuple[1].get(_h_key, "")).strip()
+                                            if _new_v and not str(db_df.at[idx, _col]).strip():
+                                                db_df.at[idx, _col] = _new_v
                                         hit_cnt += 1
                                 updated_races_log.append(f"`{matched_db_race}`（{hit_cnt}頭にラップ紐付け完了）")
                             else:
@@ -6095,6 +6226,13 @@ elif selected_menu == "📥 過去CSVデータ・各馬ラップPDF取込":
 
                         # DB保存＆年度別同期＆GitHubバックアップ
                         if not db_df.empty:
+                            if "年" not in db_df.columns:
+                                db_df["年"] = ""
+                            if "レース名" in db_df.columns:
+                                _fb_years = db_df["レース名"].apply(extract_year_from_race_name)
+                                _valid_y = db_df["年"].astype(str).str.strip().str.fullmatch(r"20\d{2}")
+                                db_df.loc[~_valid_y, "年"] = _fb_years[~_valid_y]
+
                             db_df.to_csv(DB_FILE, index=False, encoding="utf-8-sig")
                             sync_text_to_github(DB_FILE, db_df.to_csv(index=False), "Update individual lap data in umael_database.csv")
                             if "年" in db_df.columns:
