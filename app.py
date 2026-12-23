@@ -5750,7 +5750,7 @@ elif selected_menu == "🗄 過去馬データベース（プール）":
 
             dl_col1, dl_col2 = st.columns(2)
             with dl_col1:
-                single_csv_data = filtered_df.to_csv(index=False, encoding="utf-8-sig")
+                single_csv_data = filtered_df.to_csv(index=False).encode("utf-8-sig")
                 st.download_button(
                     label=f"📥 「{selected_db_race}」のみCSVダウンロード",
                     data=single_csv_data,
@@ -5759,7 +5759,7 @@ elif selected_menu == "🗄 過去馬データベース（プール）":
                     use_container_width=True,
                 )
             with dl_col2:
-                all_csv_data = db_df.to_csv(index=False, encoding="utf-8-sig")
+                all_csv_data = db_df.to_csv(index=False).encode("utf-8-sig")
                 st.download_button(
                     label="📦 全データベース（一括）CSVダウンロード",
                     data=all_csv_data,
@@ -5808,7 +5808,7 @@ elif selected_menu == "🗄 過去馬データベース（プール）":
                     hide_index=True,
                 )
 
-            csv_data = db_df.to_csv(index=False, encoding="utf-8-sig")
+            csv_data = db_df.to_csv(index=False).encode("utf-8-sig")
             st.download_button(
                 label="📦 データベースをCSVで一括ダウンロード",
                 data=csv_data,
