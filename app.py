@@ -2307,13 +2307,17 @@ G1であっても大波乱・波乱含みの要素がある場合、または中
   - BOXの表記例：『【馬連 BOX】 ①, ②, ⑤, ⑯』『【ワイド BOX】 ②, ⑤, ⑪, ⑯』『【3連複 BOX】 ①, ②, ⑤, ⑪, ⑯』
 ・3連複フォーメーションの2列目（相手筆頭）は【原則3頭】を標準とし、少頭数や有力馬が明確に絞れる堅めのレースに限り【2頭】へ絞ることを許容する。
 
-【全頭メモ欄（T列）の標準記述順序（※全項目省略禁止・1頭あたり150〜350文字程度で具体的に濃密記述すること）】
+【全頭メモ欄（T列）の標準記述順序（※全項目省略禁止・1頭あたり450〜650文字程度で多角的かつ濃密に記述すること／CSV崩れ防止のためJSONのmemo値には改行を入れず1行文字列で出力）】
+※厳守：資料に記載のない数値・走破時計・ラップ・調教タイム・馬体重・生産牧場などを推測や創作で補うことは禁止。確認できない項目は「資料上特記なし」等の事実ベースで記述し、確認できた材料を深掘りして文字数を満たすこと。
 ・文頭ラベル：【推奨】/【ヒモ】/【注】/【切り】のいずれかを必ず付与。
-・【縦横比較】：過去得意条件と相対比較、展開定義への合致度、過去走ファクト証拠（着順だけでなくレースレベル・ラップ・不利や恵まれの有無まで具体的に記述）。
+・【縦横比較】：近走の着順だけでなく、レースレベル・走破時計・上がりラップの質・不利や展開の恵まれの有無を精査し、今回のメンバー構成との相対比較および再現性を具体的に記述。
+・【展開・馬場想定】：想定ペース・隊列・この馬の想定位置取り（ハナ／好位／中団／後方）と、当日のトラックバイアス・コース形態との噛み合いを具体的に記述。
 ・【プロ評価】：※YouTube URLやプロ予想等の参考グループが入力・提供されている場合のみ記載し、プロの視点での本命集中・穴推奨・軽視等の集計ファクトを記述する（※参考URL・参考グループが未入力の場合は、【プロ評価】の項目・見出し自体を一切不要とし、出力しないこと）。
-・【タイム評価/BP】：生産者補正（上位50件：ノーザンファーム／社台ファーム／(有)社台コーポレーション白老ファーム／(有)三嶋牧場／(株)ノースヒルズ／(有)下河辺牧場／(有)ケイアイファーム／追分ファーム／岡田スタッド／ダーレー・ジャパン・ファーム(有)／(有)辻牧場／(有)グランド牧場／(有)ビッグレッドファーム／(有)千代田牧場／(有)坂東牧場／(株)レイクヴィラファーム／(有)新冠タガノファーム／(有)フジワラファーム／(有)高昭牧場／(株)白井牧場／(有)谷川牧場／(有)ヒダカファーム／(有)コスモヴューファーム／(有)岡田牧場／(有)杵臼牧場／(有)ヤナガワ牧場／(株)チャンピオンズファーム／リョーケンファーム(株)／(株)松浦牧場／(有)本間牧場／(有)笠松牧場／(有)高橋ファーム／(株)クラウン／(有)服部牧場／(有)飛野牧場／(有)村上欽哉牧場／(有)新冠橋本牧場／(有)宮内牧場／(有)松田牧場／(有)谷岡牧場／(有)天羽禮治牧場／(有)オリエント牧場／(有)須崎牧場／(有)村田牧場／(株)静内山田牧場／(株)ASK STUD／錦岡牧場／(有)マリオステーブル／(有)広富牧場／(有)ナカノファーム）（ダートBP適用外）、TI評価、持ち時計換算を具体的に記述。
-・重賞解析【FB/WT/RS】：枠順バイアス（FB）、馬体重適性（WT）、脚質バイアス（RS）の適合度を記述（平場・OPの場合はコース・枠・脚質適性を記述）。
-・【反証】：期待馬であってもマイナス材料・不安要素を必ず1行以上具体的に記述（想定1〜5番人気から評価を下げた場合は減点根拠を明記）。
+・【タイム評価/BP】：生産者補正（上位50件：ノーザンファーム／社台ファーム／(有)社台コーポレーション白老ファーム／(有)三嶋牧場／(株)ノースヒルズ／(有)下河辺牧場／(有)ケイアイファーム／追分ファーム／岡田スタッド／ダーレー・ジャパン・ファーム(有)／(有)辻牧場／(有)グランド牧場／(有)ビッグレッドファーム／(有)千代田牧場／(有)坂東牧場／(株)レイクヴィラファーム／(有)新冠タガノファーム／(有)フジワラファーム／(有)高昭牧場／(有)白井牧場／(有)谷川牧場／(有)ヒダカファーム／(有)コスモヴューファーム／(有)岡田牧場／(有)杵臼牧場／(有)ヤナガワ牧場／(株)チャンピオンズファーム／リョーケンファーム(株)／(株)松浦牧場／(有)本間牧場／(有)笠松牧場／(有)高橋ファーム／(株)クラウン／(有)服部牧場／(有)飛野牧場／(有)村上欽哉牧場／(有)新冠橋本牧場／(有)宮内牧場／(有)松田牧場／(有)谷岡牧場／(有)天羽禮治牧場／(有)オリエント牧場／(有)須崎牧場／(有)村田牧場／(株)静内山田牧場／(株)ASK STUD／錦岡牧場／(有)マリオステーブル／(有)広富牧場／(有)ナカノファーム）（ダートBP適用外）、TI評価、持ち時計換算、およびローテーション（叩き何戦目・間隔・距離/条件替わりの影響）を具体的に記述。
+・【調教・状態】：追い切り時計・ラストの伸び・併せ馬の内容・馬なり/強め等の負荷・前走時との比較や気配の上積み・割引材料を具体的に記述。
+・重賞解析【FB/WT/RS】：枠順バイアス（FB）、馬体重適性（WT）、脚質バイアス（RS）それぞれの評価記号と具体的根拠を記述（平場・OPの場合はコース・枠・脚質適性を記述）。
+・【買い目役割・妙味】：想定人気・オッズに対する期待値、なぜ「軸／ヒモ／注／切り」の役割に据えたのかの判断根拠を具体的に記述。
+・【反証】：期待馬であっても崩れる具体的なシナリオ・死角（前詰まり以外の展開逆行・馬場悪化・相手強化・折り合い等）を必ず1文以上で記述（想定1〜5番人気から評価を下げた場合は減点根拠を明記）。
 ・【特殊ラベル】：該当がある場合のみ末尾に独立記述（例：【危険な上位人気】【展開利大】【激走穴馬】など）。
 
 === 【グループ1：テキスト・スクショ・PDFデータ（出馬表・近5走・血統）】 ===
@@ -2361,7 +2365,7 @@ G1であっても大波乱・波乱含みの要素がある場合、または中
       "himo": "ヒモなら〇、違えば空文字",
       "chu": "注なら〇、違えば空文字",
       "kiri": "切りなら〇、違えば空文字",
-      "memo": "【推奨】 【縦横比較】前走〇〇Sは超スローの前残りを外々回って0.1秒差まで詰めた強い内容で、今回の差し展開にも合致。【タイム評価/BP】ノーザンファーム生産馬でBP加点対象。持ち時計・TI評価ともにメンバー上位。【FB/WT/RS】好枠の偶数枠（FB○）で馬体重増減も安定（WT○）、差し脚質も今の馬場に適合（RS○）。【反証】スタートにやや課題があり、出遅れて後方一辺倒になると届かないリスクあり。 【展開利大】"
+      "memo": "【推奨】 【縦横比較】前走〇〇Sは前半3Fが速く差し有利の流れながら好位インで立ち回り、直線で外へ持ち出して上がり最速で0.1秒差まで迫った強い内容。着順以上にメンバーレベルが高く、今回相手関係でも地力最上位と評価できる。【展開・馬場想定】同型の先行勢が揃い平均〜やや速めのペースを想定。好位〜中団前目で流れに乗れれば、今の内伸びかつ持続力を問われる馬場に最も噛み合う。【タイム評価/BP】ノーザンファーム生産馬でBP加点対象。持ち時計・TI評価ともにメンバー上位で、叩き2戦目のローテから上積みが見込める。【調教・状態】最終追い切りはウッドコースで馬なりのままラスト11秒台前半をマークし、前走時以上の反応と迫力を示している。【FB/WT/RS】好枠の偶数枠（FB○）で馬体重増減も安定（WT○）、操縦性の高い自在脚質も今の馬場傾向に適合（RS○）。【買い目役割・妙味】想定上位人気でも死角が少なく回収期待値の柱として軸評価に据えた。【反証】スタートで後手を踏むとインで包まれて進路を失うリスクがあり、極端な外差し馬場へ傾いた場合は差し届かない恐れがある。 【展開利大】"
     }}
   ]
 }}
@@ -2419,8 +2423,26 @@ def reevaluate_race_data_with_gemini(
 
     json_prompt = f"""{prompt_rules}
 
-【★追加データによる差分再評価＆アップデート指示】
+【★追加データによる差分再評価 ＆ メモ長文アップグレード指示】
 事前に解析された「現在の予想データ（展開予想・買い目・馬ごとの評価・メモ）」に対し、新たに追加されたデータ（馬場情報・パドック・直前オッズ・追加のプロ予想等）を精査し、必要な部分のみを修正・更新してください。
+
+※最重要（既存メモの自動長文修正 ＆ has_changes判定）：
+・追加データによる評価変更が「ある馬・ない馬」を問わず、既存のメモが短文（目安320文字未満）または旧フォーマット（【展開・馬場想定】【調教・状態】【買い目役割・妙味】の3見出しのうち1つでも未記載）の場合は、その馬のメモも必ず下の【全頭メモ欄の標準記述順序】に沿って450〜650文字程度の多角的な長文へ自動で書き直してください。
+・追加データで変更根拠がない馬については、スコア・内訳点（出馬表点〜馬場点）・評価・印（軸/ヒモ/注/切り）を勝手に変更せず維持し、現在のデータ・メモ・追加データに記載された事実のみを統合して長文に再構成してください（資料にない時計や事実の推測・創作は厳禁）。
+・スコア・評価・印に変更がなくても、1頭でもメモを長文へ書き直した場合は、保存処理を通すため必ず `"has_changes": true` を返してください（全頭とも変更根拠がなく、かつ全頭のメモがすでに320文字以上＆3見出し完備の場合のみ `"has_changes": false`）。
+・JSONのmemo値には改行を入れず1行文字列で出力してください。
+
+【全頭メモ欄の標準記述順序（全頭必須・450〜650文字程度）】
+・文頭ラベル：【推奨】/【ヒモ】/【注】/【切り】のいずれかを必ず付与。
+・【縦横比較】：近走のレースレベル・ラップ・不利や恵まれの精査と今回メンバーとの相対比較。
+・【展開・馬場想定】：想定ペース・隊列・位置取り・最新トラックバイアスとの噛み合い。
+・【プロ評価】：既存メモまたは追加データにプロ予想・YouTube等の根拠が含まれる場合のみ記載（なければ見出しごと省略）。
+・【タイム評価/BP】：既存メモ・資料にある範囲での生産者補正（ダートBP適用外）、TI評価、持ち時計換算、ローテーションの評価（不明項目は特記なし等で事実記述）。
+・【調教・状態】：追い切り内容・動き・直前気配／パドック情報・前走比での上積みや割引。
+・重賞解析【FB/WT/RS】：枠順バイアス（FB）、馬体重適性（WT）、脚質バイアス（RS）の適合度（平場・OPはコース・枠・脚質適性）。
+・【買い目役割・妙味】：想定人気・最新オッズに対する期待値と軸／ヒモ／注／切りに置いた判断根拠。
+・【反証】：崩れる具体的なシナリオ・死角（上位1〜5番人気から評価を下げた場合は減点根拠を明記）。
+・【特殊ラベル】：該当がある場合のみ末尾に独立記述。
 
 === 【現在の展開予想】 ===
 {current_tenkai}
@@ -2439,7 +2461,7 @@ def reevaluate_race_data_with_gemini(
 
 {{
   "has_changes": true,
-  "change_summary": "変更点の概要メモ",
+  "change_summary": "変更点の概要メモ（長文フォーマットへ自動更新した旨も含めて記載）",
   "race_quality_and_tenkai": "最新の展開予想",
   "recommended_tickets": [ "最新の買い目" ],
   "horses": [
@@ -2459,7 +2481,7 @@ def reevaluate_race_data_with_gemini(
       "himo": "",
       "chu": "",
       "kiri": "",
-      "memo": "【推奨】 【縦横比較】前走〇〇Sは超スローの前残りを外々回って0.1秒差まで詰めた強い内容で、今回の差し展開にも合致。【タイム評価/BP】ノーザンファーム生産馬でBP加点対象。持ち時計・TI評価ともにメンバー上位。【FB/WT/RS】好枠の偶数枠（FB○）で馬体重増減も安定（WT○）、差し脚質も今の馬場に適合（RS○）。【反証】スタートにやや課題があり、出遅れて後方一辺倒になると届かないリスクあり。 【展開利大】"
+      "memo": "【推奨】 【縦横比較】前走〇〇Sは前半3Fが速く差し有利の流れながら好位インで立ち回り、直線で外へ持ち出して上がり最速で0.1秒差まで迫った強い内容。着順以上にメンバーレベルが高く、今回相手関係でも地力最上位と評価できる。【展開・馬場想定】同型の先行勢が揃い平均〜やや速めのペースを想定。好位〜中団前目で流れに乗れれば、今の内伸びかつ持続力を問われる馬場に最も噛み合う。【タイム評価/BP】ノーザンファーム生産馬でBP加点対象。持ち時計・TI評価ともにメンバー上位で、叩き2戦目のローテから上積みが見込める。【調教・状態】最終追い切りはウッドコースで馬なりのままラスト11秒台前半をマークし、前走時以上の反応と迫力を示している。【FB/WT/RS】好枠の偶数枠（FB○）で馬体重増減も安定（WT○）、操縦性の高い自在脚質も今の馬場傾向に適合（RS○）。【買い目役割・妙味】想定上位人気でも死角が少なく回収期待値の柱として軸評価に据えた。【反証】スタートで後手を踏むとインで包まれて進路を失うリスクがあり、極端な外差し馬場へ傾いた場合は差し届かない恐れがある。 【展開利大】"
     }}
   ]
 }}
@@ -2648,7 +2670,7 @@ def render_re_evaluation_section(current_df, active_rules, selected_model, rule_
 
                         current_tenkai = str(current_df["レース質展開予想"].iloc[0]) if "レース質展開予想" in current_df.columns else ""
                         current_tickets = str(current_df["推奨買い目"].iloc[0]) if "推奨買い目" in current_df.columns else ""
-                        cols_to_inc = [c for c in ["馬番", "馬名", "総合スコア", "評価", "予想人気", "軸", "ヒモ", "注", "切り", "メモ"] if c in current_df.columns]
+                        cols_to_inc = [c for c in ["馬番", "馬名", "総合スコア", "評価", "予想人気", "出馬表点", "血統点", "調教点", "近5走点", "展開点", "馬場点", "軸", "ヒモ", "注", "切り", "メモ"] if c in current_df.columns]
                         current_horses_str = current_df[cols_to_inc].to_string(index=False)
 
                         raw_json = reevaluate_race_data_with_gemini(
@@ -2679,7 +2701,7 @@ def render_re_evaluation_section(current_df, active_rules, selected_model, rule_
                             if not updated_df.empty:
                                 # 「レース解析」での新規保存を防ぎ、元のレース名・基本情報を引き継いで上書き更新
                                 updated_df["レース名"] = race_name_val
-                                for meta_col in ["年", "日付", "開催日", "開催", "R", "グレード", "距離", "コース"]:
+                                for meta_col in ["年", "日付", "開催日", "開催", "R", "グレード", "距離", "コース", "信頼度", "波乱度", "波乱要素", "評価ルール"]:
                                     if meta_col in current_df.columns and (
                                         meta_col not in updated_df.columns
                                         or str(updated_df[meta_col].iloc[0]).strip() in ["", "None", "nan"]
@@ -5476,9 +5498,414 @@ elif selected_menu == "📊 評価データ一覧（プール）":
             key="eval_pool_race_select"
         )
 
+        # === 回顧前の既存レース・メモ自動長文修正ヘルパー ===
+        _MEMO_REQ_TAGS = ("【展開・馬場想定】", "【調教・状態】", "【買い目役割・妙味】")
+        _MEMO_MIN_CHARS = 320
+
+        def _is_unreviewed_race_df(rdf):
+            if rdf.empty:
+                return False
+            for _rcol in ["確定着順", "回顧メモ", "勝因・敗因ショートメモ", "個別ラップデータ"]:
+                if _rcol in rdf.columns:
+                    _vals = rdf[_rcol].fillna("").astype(str).str.strip()
+                    _vals = _vals[~_vals.isin({"", "-", "None", "none", "nan", "NaN"})]
+                    if not _vals.empty:
+                        return False
+            return True
+
+        def _is_memo_complete(memo_text):
+            _m = str(memo_text or "").strip()
+            return (len(_m) >= _MEMO_MIN_CHARS) and all(_t in _m for _t in _MEMO_REQ_TAGS)
+
+        def _memo_needs_upgrade(memo_text):
+            _m = str(memo_text or "").strip()
+            if not _m:
+                return False
+            return not _is_memo_complete(_m)
+
+        def _race_needs_memo_upgrade(rdf):
+            if rdf.empty or "メモ" not in rdf.columns:
+                return False
+            return any(_memo_needs_upgrade(m) for m in rdf["メモ"].tolist())
+
+        def _save_local_dbs_safely(target_df, target_race_name):
+            save_df = target_df.copy()
+            if "年" not in save_df.columns:
+                save_df["年"] = ""
+            _fb_years = save_df["レース名"].apply(extract_year_from_race_name)
+            _valid_y = save_df["年"].astype(str).str.strip().str.fullmatch(r"20\d{2}")
+            save_df.loc[~_valid_y, "年"] = _fb_years[~_valid_y]
+            save_df = save_df[[c for c in save_df.columns if c != "年"] + ["年"]]
+            save_df.to_csv(DB_FILE, index=False, encoding="utf-8-sig")
+
+            _t_mask = save_df["レース名"].astype(str).str.strip() == str(target_race_name).strip()
+            _target_years = sorted({
+                str(y).strip()
+                for y in save_df.loc[_t_mask, "年"].tolist()
+                if re.fullmatch(r"20\d{2}", str(y).strip())
+            })
+            for y_str in _target_years:
+                y_dir = os.path.join(DATA_DIR, y_str)
+                os.makedirs(y_dir, exist_ok=True)
+                y_db_path = os.path.join(y_dir, DB_FILE)
+                y_df = save_df[save_df["年"].astype(str).str.strip() == y_str].copy()
+                # 年度別CSVのみに残っている別レースを消さずに保持
+                if os.path.exists(y_db_path):
+                    try:
+                        _ex_y = pd.read_csv(y_db_path, dtype=str, encoding="utf-8-sig").fillna("")
+                        if not _ex_y.empty and "レース名" in _ex_y.columns:
+                            _cur_races = set(y_df["レース名"].astype(str).str.strip().tolist())
+                            _keep_y = _ex_y[
+                                ~_ex_y["レース名"].astype(str).str.strip().isin(_cur_races)
+                                & (_ex_y["レース名"].astype(str).str.strip() != str(target_race_name).strip())
+                            ]
+                            if not _keep_y.empty:
+                                y_df = pd.concat([_keep_y, y_df], ignore_index=True, sort=False).fillna("")
+                    except Exception:
+                        pass
+                y_df = y_df[[c for c in y_df.columns if c != "年"] + ["年"]]
+                y_df.to_csv(y_db_path, index=False, encoding="utf-8-sig")
+            return save_df
+
+        def _upgrade_race_memos_only(target_race_name, api_key, model_name):
+            def _c_num(v):
+                try:
+                    return str(int(float(str(v).strip())))
+                except Exception:
+                    return re.sub(r"\D", "", str(v))
+
+            def _c_name(v):
+                return str(v).replace(" ", "").replace("\u3000", "").strip()
+
+            target_r_clean = str(target_race_name).strip()
+            if os.path.exists(DB_FILE):
+                full_db = pd.read_csv(DB_FILE, dtype=str, encoding="utf-8-sig").fillna("")
+                full_db = full_db.replace({"None": "", "none": "", "nan": "", "NaN": ""})
+            else:
+                full_db = pd.DataFrame()
+
+            # 万一ルートDBに対象レースが無く、年度別CSVにのみ存在する場合の救済読み込み
+            _has_target_in_root = (
+                not full_db.empty
+                and "レース名" in full_db.columns
+                and (full_db["レース名"].astype(str).str.strip() == target_r_clean).any()
+            )
+            if not _has_target_in_root and os.path.isdir(DATA_DIR):
+                for _entry in sorted(os.listdir(DATA_DIR)):
+                    _y_path = os.path.join(DATA_DIR, _entry, DB_FILE)
+                    if re.fullmatch(r"20\d{2}", _entry) and os.path.isfile(_y_path):
+                        try:
+                            _y_tmp = pd.read_csv(_y_path, dtype=str, encoding="utf-8-sig").fillna("")
+                            _y_tmp = _y_tmp.replace({"None": "", "none": "", "nan": "", "NaN": ""})
+                            if (
+                                not _y_tmp.empty
+                                and "レース名" in _y_tmp.columns
+                                and (_y_tmp["レース名"].astype(str).str.strip() == target_r_clean).any()
+                            ):
+                                _only_target = _y_tmp[_y_tmp["レース名"].astype(str).str.strip() == target_r_clean].copy()
+                                if "年" not in _only_target.columns:
+                                    _only_target["年"] = _entry
+                                full_db = pd.concat([full_db, _only_target], ignore_index=True, sort=False).fillna("")
+                                break
+                        except Exception:
+                            continue
+
+            if full_db.empty or "レース名" not in full_db.columns:
+                return 0, 0, pd.DataFrame()
+            if "メモ" not in full_db.columns:
+                full_db["メモ"] = ""
+
+            mask = full_db["レース名"].astype(str).str.strip() == target_r_clean
+            rdf = full_db[mask].copy()
+            if rdf.empty or not _is_unreviewed_race_df(rdf):
+                return 0, 0, rdf
+
+            target_indices = [
+                idx for idx in full_db.index[mask]
+                if _memo_needs_upgrade(full_db.at[idx, "メモ"])
+                and (str(full_db.at[idx, "馬名"]).strip() if "馬名" in full_db.columns else "") != ""
+            ]
+            if not target_indices:
+                return 0, 0, rdf
+
+            def _first_val(col):
+                if col not in rdf.columns:
+                    return ""
+                for x in rdf[col].tolist():
+                    s = str(x).strip()
+                    if s:
+                        return s
+                return ""
+
+            r_conf = _first_val("信頼度")
+            r_risk = _first_val("波乱度")
+            r_tenkai = _first_val("レース質展開予想")
+            r_tickets = _first_val("推奨買い目")
+
+            all_summary_lines = []
+            for _, row in rdf.iterrows():
+                mark_str = "・".join([k for k in ["軸", "ヒモ", "注", "切り"] if str(row.get(k, "")).strip() in {"〇", "○", "◎"}]) or "-"
+                all_summary_lines.append(
+                    f"馬番{_c_num(row.get('馬番', ''))} {row.get('馬名', '')} / 人気:{row.get('予想人気', '-')} / 総合:{row.get('総合スコア', '-')}({row.get('評価', '-')}) / 印:{mark_str}"
+                )
+            all_summary = "\n".join(all_summary_lines)
+
+            client = genai.Client(api_key=api_key)
+            updated_cnt = 0
+            incomplete_cnt = 0
+            batch_size = 6
+            max_retries = 5
+
+            try:
+                for i in range(0, len(target_indices), batch_size):
+                    b_indices = target_indices[i : i + batch_size]
+                    batch_items = []
+                    for idx in b_indices:
+                        row = full_db.loc[idx]
+                        mark_str = "・".join([k for k in ["軸", "ヒモ", "注", "切り"] if str(row.get(k, "")).strip() in {"〇", "○", "◎"}]) or ""
+                        batch_items.append({
+                            "horse_num": _c_num(row.get("馬番", "")),
+                            "horse_name": str(row.get("馬名", "")).strip(),
+                            "pop": str(row.get("予想人気", "")).strip(),
+                            "total_score": str(row.get("総合スコア", "")).strip(),
+                            "eval": str(row.get("評価", "")).strip(),
+                            "scores": {
+                                "出馬表点": str(row.get("出馬表点", "")).strip(),
+                                "血統点": str(row.get("血統点", "")).strip(),
+                                "調教点": str(row.get("調教点", "")).strip(),
+                                "近5走点": str(row.get("近5走点", "")).strip(),
+                                "展開点": str(row.get("展開点", "")).strip(),
+                                "馬場点": str(row.get("馬場点", "")).strip(),
+                            },
+                            "mark": mark_str,
+                            "current_memo": str(row.get("メモ", "")).strip(),
+                        })
+
+                    batch_json = json.dumps(batch_items, ensure_ascii=False, indent=2)
+                    memo_prompt = f"""あなたは競馬データ解析の専門家です。
+以下の既存予想データ（スコア・評価・印・買い目は確定済み）を元に、対象馬の「memo（分析メモ）」のみを多角的かつ濃密な長文（1頭あたり最低350文字以上、目安450〜650文字程度）へ書き直してください。
+
+※絶対厳守：
+・提供データ（展開予想・買い目・各スコア・current_memo）に書かれていない過去レース名・着差・走破時計・ラップ・調教タイム・馬体重・生産牧場などを推測や創作で補うことは厳禁です。未記載の項目は「既存データ上は詳細未記載」等の事実記述に留め、確認できる材料とスコア配分・メンバー比較・印の意味合いを深掘りして記述してください。
+・【展開・馬場想定】【調教・状態】【買い目役割・妙味】の3見出しは1頭残らず必ず含めてください。
+・文頭ラベル（【推奨】/【ヒモ】/【注】/【切り】）と馬の評価・印の意味を必ず一致させてください。
+・CSV崩れ防止のため、memo値の中に改行を入れず1行文字列で出力してください。
+
+【必須の構成順序】
+・文頭ラベル：【推奨】/【ヒモ】/【注】/【切り】
+・【縦横比較】：既存メモの過去走証拠・各点数バランス・全体メンバー構成での相対立ち位置
+・【展開・馬場想定】：レース質・展開予想を踏まえた位置取り・馬場・コースとの噛み合い
+・【プロ評価】：current_memoにプロ予想・YouTube等の記載がある場合のみ引き継いで記載（なければ見出しごと省略）
+・【タイム評価/BP】：既存メモにあるBP/生産者・TI・持ち時計・ローテ情報と点数の裏付け
+・【調教・状態】：既存メモにある追い切り・状態面の記載と調教点の評価
+・【FB/WT/RS】：既存メモにあるFB/WT/RS記号・根拠（平場・OP等はコース・枠・脚質適性）
+・【買い目役割・妙味】：予想人気・買い目・印に対する期待値と役割の判断根拠
+・【反証】：崩れる具体的なリスク・死角（上位1〜5番人気で評価が低い馬は減点理由を明記）
+・【特殊ラベル】：current_memoにある場合、または該当がある場合のみ末尾に独立記述
+
+=== 【レース共通情報】 ===
+レース名: {target_r_clean}
+信頼度: {r_conf} / 波乱度: {r_risk}
+展開予想: {r_tenkai}
+推奨買い目: {r_tickets}
+
+=== 【全出走馬サマリー（相対比較用）】 ===
+{all_summary}
+
+=== 【書き直し対象馬（JSON）】 ===
+{batch_json}
+
+=== 【出力形式（JSONのみ）】 ===
+{{"horses": [{{"horse_num": "1", "horse_name": "馬名", "memo": "【推奨】 【縦横比較】...【展開・馬場想定】...【タイム評価/BP】...【調教・状態】...【FB/WT/RS】...【買い目役割・妙味】...【反証】..."}}]}}
+"""
+                    raw_text = ""
+                    for attempt in range(max_retries):
+                        try:
+                            resp = client.models.generate_content(
+                                model=model_name,
+                                contents=[memo_prompt],
+                                config=types.GenerateContentConfig(
+                                    response_mime_type="application/json",
+                                    temperature=0.0,
+                                    seed=42,
+                                ),
+                            )
+                            if not getattr(resp, "text", None) or not str(resp.text).strip():
+                                raise ValueError("AIからの返却レスポンスが空でした。")
+                            raw_text = str(resp.text).strip()
+                            break
+                        except Exception as _e:
+                            _err_msg = str(_e)
+                            if "503" in _err_msg or "UNAVAILABLE" in _err_msg:
+                                if attempt < max_retries - 1:
+                                    time.sleep(5)
+                                    continue
+                                raise Exception(
+                                    "⚠️ Googleサーバーが一時的に混雑しています。15秒ほど置いて再度実行してください。"
+                                )
+                            elif "429" in _err_msg or "RESOURCE_EXHAUSTED" in _err_msg:
+                                raise Exception(
+                                    "⚠️ 本日の無料枠上限に達しました。別アカウントのAPIキーをご使用いただくか明日までお待ちください。"
+                                )
+                            else:
+                                raise _e
+
+                    raw_j = re.sub(r"^```[a-zA-Z]*\n?", "", raw_text, flags=re.MULTILINE)
+                    raw_j = re.sub(r"\n?```$", "", raw_j, flags=re.MULTILINE).strip()
+                    try:
+                        parsed = json.loads(raw_j)
+                    except Exception:
+                        _m_json = re.search(r"\{.*\}", raw_j, re.DOTALL)
+                        if not _m_json:
+                            raise ValueError("AIの返却テキストからJSONオブジェクトを抽出できませんでした。")
+                        parsed = json.loads(_m_json.group(0))
+
+                    if isinstance(parsed, dict):
+                        _horses_out = parsed.get("horses") or []
+                    elif isinstance(parsed, list):
+                        _horses_out = parsed
+                    else:
+                        _horses_out = []
+
+                    res_by_num = {}
+                    res_by_name = {}
+                    for h in _horses_out:
+                        if not isinstance(h, dict):
+                            continue
+                        hn = _c_num(h.get("horse_num", ""))
+                        hm = _c_name(h.get("horse_name", ""))
+                        mv = str(h.get("memo", "")).replace("\r", " ").replace("\n", " ").strip()
+                        if mv:
+                            if hn:
+                                res_by_num[hn] = mv
+                            if hm:
+                                res_by_name[hm] = mv
+
+                    batch_updated = 0
+                    for idx in b_indices:
+                        d_num = _c_num(full_db.at[idx, "馬番"]) if "馬番" in full_db.columns else ""
+                        d_name = _c_name(full_db.at[idx, "馬名"]) if "馬名" in full_db.columns else ""
+                        new_m = res_by_num.get(d_num) or res_by_name.get(d_name) or ""
+                        if new_m and _is_memo_complete(new_m):
+                            full_db.at[idx, "メモ"] = new_m
+                            updated_cnt += 1
+                            batch_updated += 1
+                        else:
+                            incomplete_cnt += 1
+
+                    # バッチ成功ごとにローカル保存（後半バッチで失敗しても前半の更新分を保護）
+                    if batch_updated > 0:
+                        full_db = _save_local_dbs_safely(full_db, target_r_clean)
+            finally:
+                # 1頭でも更新できていれば、途中例外時も含めてGitHubへバックアップ
+                if updated_cnt > 0:
+                    sync_text_to_github(
+                        DB_FILE,
+                        full_db.to_csv(index=False),
+                        f"Upgrade unreviewed race memos: {target_r_clean}",
+                    )
+
+            return updated_cnt, incomplete_cnt, full_db[mask].copy()
+
+        # 一括修正・自動修正メッセージの保持表示
+        if st.session_state.get("_memo_auto_toast"):
+            st.toast(st.session_state.pop("_memo_auto_toast"), icon="📝")
+        if st.session_state.get("_memo_auto_warn"):
+            st.warning(st.session_state.pop("_memo_auto_warn"))
+        if st.session_state.get("_memo_bulk_msg"):
+            st.success(st.session_state.pop("_memo_bulk_msg"))
+        if st.session_state.get("_memo_bulk_warn"):
+            st.warning(st.session_state.pop("_memo_bulk_warn"))
+
+        # レース切替時のみ失敗フラグを自動解除（同一画面でのクリック連打によるAPI連発を防止）
+        _prev_race = st.session_state.get("_memo_prev_selected_race")
+        _cur_race_sel = str(selected_eval_race).strip() if selected_eval_race else ""
+        _fail_map = st.session_state.setdefault("_memo_upgrade_fail_map", {})
+        if _prev_race and _prev_race != _cur_race_sel:
+            _fail_map.pop(_prev_race, None)
+        st.session_state["_memo_prev_selected_race"] = _cur_race_sel
+
+        _tried_set = st.session_state.setdefault("_memo_upgraded_tried", set())
+
+        # 回顧前の未修正レースがあるときだけ案内＆一括ボタンを表示
+        _unrev_target_races = []
+        if not db_df.empty and "レース名" in db_df.columns:
+            for _rn in sorted({str(x).strip() for x in db_df["レース名"].tolist() if str(x).strip()}):
+                _sub_r = db_df[db_df["レース名"].astype(str).str.strip() == _rn]
+                if _is_unreviewed_race_df(_sub_r) and _race_needs_memo_upgrade(_sub_r):
+                    _unrev_target_races.append(_rn)
+
+        if _unrev_target_races:
+            st.info(f"📝 回顧前の未長文化レースが **{len(_unrev_target_races)}件** あります（`{'`, `'.join(_unrev_target_races)}`）。レースを選ぶと自動で1回だけ長文修正されます。")
+            if st.button(f"🔄 表示中年度（{selected_year}）の回顧前レースを一括で長文修正（スコア・印は維持）", key="btn_bulk_upgrade_memos"):
+                _b_key = load_api_key()
+                if not _b_key:
+                    st.error("⚠️ Gemini API Key が設定されていません。")
+                else:
+                    _done_logs = []
+                    _err_logs = []
+                    with st.spinner("📝 回顧前レースのメモを多角的な長文へ書き直し中（スコア・印・買い目はそのまま維持）..."):
+                        for _idx_r, _tr in enumerate(_unrev_target_races):
+                            try:
+                                _cnt, _inc, _ = _upgrade_race_memos_only(_tr, _b_key, selected_model)
+                                _tried_set.add(_tr)
+                                _fail_map.pop(_tr, None)
+                                if _inc > 0:
+                                    _err_logs.append(f"{_tr}: {_cnt}頭更新・{_inc}頭は文字数/見出し未達のため未更新")
+                                else:
+                                    _done_logs.append(f"{_tr}（{_cnt}頭）")
+                            except Exception as _be:
+                                _be_str = str(_be)
+                                _err_logs.append(f"{_tr}: {_be_str}")
+                                if "無料枠上限" in _be_str or "429" in _be_str or "RESOURCE_EXHAUSTED" in _be_str:
+                                    _rest_cnt = len(_unrev_target_races) - _idx_r - 1
+                                    if _rest_cnt > 0:
+                                        _err_logs.append(f"無料枠上限のため残り {_rest_cnt} レースを中断しました。")
+                                    break
+                    if _err_logs:
+                        st.session_state["_memo_bulk_warn"] = "⚠️ 一部注意・失敗: " + " / ".join(_err_logs)
+                    if _done_logs:
+                        st.session_state["_memo_bulk_msg"] = "✅ メモ長文修正完了：" + "、".join(_done_logs)
+                    if _done_logs or _err_logs:
+                        st.rerun()
+
         if selected_eval_race and selected_eval_race != "--- 🎯 レースを選択してください ---":
-            matched_df = db_df[db_df["レース名"].astype(str) == str(selected_eval_race)].copy()
+            matched_df = db_df[db_df["レース名"].astype(str).str.strip() == _cur_race_sel].copy()
             if not matched_df.empty:
+                _cur_race_key = _cur_race_sel
+                if _cur_race_key in _fail_map:
+                    st.warning(f"⚠️ メモ長文自動修正をスキップしました: {_fail_map[_cur_race_key]}")
+                    if st.button("🔁 このレースのメモ長文修正を再試行する", key=f"btn_retry_memo_{_cur_race_key}"):
+                        _fail_map.pop(_cur_race_key, None)
+                        _tried_set.discard(_cur_race_key)
+                        st.rerun()
+                elif (
+                    _cur_race_key not in _tried_set
+                    and _is_unreviewed_race_df(matched_df)
+                    and _race_needs_memo_upgrade(matched_df)
+                ):
+                    _auto_key = load_api_key()
+                    if _auto_key:
+                        try:
+                            with st.spinner(f"📝 「{_cur_race_key}」は回顧前のため、メモだけ多角的な長文へ自動修正中（スコア・印・買い目は維持）..."):
+                                _u_cnt, _inc_cnt, _u_rdf = _upgrade_race_memos_only(_cur_race_key, _auto_key, selected_model)
+                            _tried_set.add(_cur_race_key)
+                            _fail_map.pop(_cur_race_key, None)
+                            if _u_cnt > 0:
+                                st.session_state["_memo_auto_toast"] = f"✅ {_cur_race_key} のメモ {_u_cnt}頭分を長文へ更新しました！"
+                                if _inc_cnt > 0:
+                                    st.session_state["_memo_auto_warn"] = f"⚠️ {_cur_race_key}: {_inc_cnt}頭は320文字または必須3見出し未達のため未更新です（一括ボタンから再試行できます）。"
+                                st.rerun()
+                            elif _inc_cnt > 0:
+                                st.warning(f"⚠️ {_cur_race_key}: {_inc_cnt}頭が320文字または必須3見出し未達のため未更新です（一括ボタンから再試行できます）。")
+                        except Exception as _ae:
+                            _fail_map[_cur_race_key] = str(_ae)
+                            st.warning(f"⚠️ メモ長文自動修正をスキップしました: {_ae}")
+                            if st.button("🔁 このレースのメモ長文修正を再試行する", key=f"btn_retry_memo_{_cur_race_key}"):
+                                _fail_map.pop(_cur_race_key, None)
+                                _tried_set.discard(_cur_race_key)
+                                st.rerun()
+
                 if "総合スコア" in matched_df.columns:
                     matched_df["_sort_jiku"] = matched_df["軸"].astype(str).str.strip().isin({"〇", "○", "◎"}).astype(int) if "軸" in matched_df.columns else 0
                     matched_df["_sort_score"] = pd.to_numeric(
