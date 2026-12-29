@@ -3027,7 +3027,7 @@ def render_field_mode_ui(api_key, active_selected_rule, selected_model):
 # 💬 Gemini API 連携 ウマエルAIチャットUI（スマホ広々・開閉式）
 # --------------------------------------------------
 
-def render_umael_chat_ui(df, race_title, selected_model="gemini-3.8-flash"):
+def render_umael_chat_ui(df, race_title, selected_model="gemini-helium"):
     st.divider()
     sanitized_title = re.sub(r'\W+', '_', race_title)
     chat_key = f"chat_history_{sanitized_title}"
@@ -3319,7 +3319,7 @@ def render_race_evaluation_view(df, is_viewer_mode=False, show_chat=True, view_m
 
         rule_file, def_rule, rule_label = resolve_rule_info_for_race(race_title, saved_rule_name)
         active_selected_rule = load_saved_rules(rule_file, def_rule)
-        current_model = st.session_state.get("selected_model_unique", "gemini-3.8-flash")
+        current_model = st.session_state.get("selected_model_unique", "gemini-helium")
         render_re_evaluation_section(df, active_selected_rule, current_model, rule_label=rule_label)
 
     def render_summary_body():
@@ -4114,7 +4114,7 @@ with head_col2:
 
         selected_model = st.selectbox(
             "🤖 使用AIモデル",
-            ["gemini-3.8-flash"],
+            ["gemini-helium", "gemini-3.8-flash"],
             index=0,
             key="selected_model_unique",
         )
