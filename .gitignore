@@ -1,0 +1,9 @@
+# Secrets / API keys
+api_key.txt
+.streamlit/secrets.toml
+
+# Python virtual environment / cache
+.venv/
+__pycache__/
+*.pyc
+race_drafts/
